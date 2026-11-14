@@ -3477,7 +3477,11 @@
                 "twelve apostles": "Twelve Apostles",
                 "seventy": "Seventy",
                 "heavenly father": "Heavenly Father",
-                "patriarch": "Patriarch"
+                "patriarch": "Patriarch",
+                "service missionary": "Service Missionary",
+                "service missionaries": "Service Missionaries",
+                "service missionary advisor": "Service Missionary Advisor",
+                "streeting": "Streeting"
             },
             "tl": {
                 "banal na komunyon": "Banal na Hapunan",
@@ -3511,12 +3515,17 @@
                 "patriyarka": "Patriyarka"
             },
             "zh-CN": {
+                "圣餐礼": "圣餐",
+                "圣餐仪式": "圣餐",
+                "圣体": "圣餐",
                 "圣餐": "圣餐",
                 "神权": "神权",
                 "会长": "管长",
                 "慈助会": "慈助会",
                 "初级会": "初级会",
                 "主日学": "主日学",
+                "摩门经": "摩尔门经",
+                "摩门书": "摩尔门经",
                 "摩尔门经": "摩尔门经",
                 "教义和圣约": "教义和圣约",
                 "无价珍珠": "高价珍珠",
@@ -3531,6 +3540,7 @@
                 "安息日": "安息日",
                 "圣殿": "圣殿",
                 "十一奉献": "什一奉献",
+                "十一献金": "什一奉献",
                 "圣灵": "圣灵",
                 "永生": "永生",
                 "传教士": "传教士",
@@ -3543,12 +3553,17 @@
                 "祝福师": "祝福师"
             },
             "zh-TW": {
+                "聖餐禮": "聖餐",
+                "聖餐儀式": "聖餐",
+                "聖體": "聖餐",
                 "聖餐": "聖餐",
                 "神權": "神權",
                 "會長": "管長",
                 "慈助會": "慈助會",
                 "初級會": "初級會",
                 "主日學": "主日學",
+                "摩門經": "摩爾門經",
+                "摩門書": "摩爾門經",
                 "摩爾門經": "摩爾門經",
                 "教義和聖約": "教義和聖約",
                 "無價珍珠": "高價珍珠",
@@ -3563,6 +3578,7 @@
                 "安息日": "安息日",
                 "聖殿": "聖殿",
                 "十一奉獻": "什一奉獻",
+                "十一獻金": "什一奉獻",
                 "聖靈": "聖靈",
                 "永生": "永生",
                 "傳教士": "傳教士",
@@ -3679,7 +3695,7 @@
 
                 "diezmo": "Diezmo",
 
-                "espíritu santo": "Espírito Santo",
+                "espíritu santo": "Espíritu Santo",
 
                 "vida eterna": "Vida Eterna",
 
@@ -3703,7 +3719,19 @@
 
             "ko": {
 
+                "성찬 예식": "성찬",
+
+                "성찬예식": "성찬",
+
                 "성찬식": "성찬",
+
+                "몰몬서": "몰몬경",
+
+                "십일조 헌금": "십일조",
+
+                "안식일 학교": "주일학교",
+
+                "천국 아버지": "하나님 아버지",
 
                 "신권": "신권",
 
@@ -4892,6 +4920,9 @@ function isIncompletePhrase(text) {
         let lastDispatchedLiveSentence = ''; // 直前排出文の重複防止用変数
         let liveCommittedChunks = []; // リアルタイム未確定（interim）ストリームから先行確定済みのチャンク履歴（重複防止用）
         let liveInterimLastCommitTime = 0; // interimからの最終先行切り出し時刻
+        let liveSessionOpenedAt = 0; // 現Live WebSocketセッションの確立時刻（約9分51秒寿命の事前更新用）
+        let liveReconnectAudioBuffer = []; // 再接続中の音声ドロップ防止用リングバッファ（base64配列・最大50チャンク）
+        let liveConsecutiveFailureCount = 0; // Live接続の連続失敗回数（Web Speech API自動フォールバック判定用）
 
         // Gemini 3.5 Transcribe Live 用カスタム語彙（Speech Biasing / 日英バイリンガル対応）
         const CHURCH_CUSTOM_VOCABULARY = [
@@ -5033,6 +5064,7 @@ function isIncompletePhrase(text) {
         }
         let liveReconnectStats = {
             amenCount: 0,
+            proactiveCount: 0,
             silenceCount: 0,
             unexpectedCount: 0,
             totalMs: 0
@@ -5044,7 +5076,7 @@ function isIncompletePhrase(text) {
             const eventObj = {
                 time: timeStr,
                 timestamp: now.getTime(),
-                reason: reason, // 'AMEN', 'SILENCE_KEEPALIVE', 'UNEXPECTED_CLOSE'
+                reason: reason, // 'AMEN', 'PROACTIVE_AGE_REFRESH', 'SILENCE_KEEPALIVE', 'UNEXPECTED_CLOSE'
                 latencyMs: latencyMs,
                 success: success,
                 errorMsg: errorMsg || null
@@ -5052,6 +5084,7 @@ function isIncompletePhrase(text) {
             liveReconnectEvents.push(eventObj);
             if (success) {
                 if (reason === 'AMEN') liveReconnectStats.amenCount++;
+                else if (reason === 'PROACTIVE_AGE_REFRESH') liveReconnectStats.proactiveCount++;
                 else if (reason === 'SILENCE_KEEPALIVE') liveReconnectStats.silenceCount++;
                 else liveReconnectStats.unexpectedCount++;
                 liveReconnectStats.totalMs += latencyMs;
@@ -5869,7 +5902,7 @@ function isIncompletePhrase(text) {
             if (!btn) return;
 
             btn.onclick = () => {
-                const container = document.getElementById('captionStream');
+                const container = document.getElementById('viewerCaptionFeed');
                 if (!container) return;
                 const cards = container.querySelectorAll('.caption-card');
                 if (!cards || cards.length === 0) {
@@ -5887,13 +5920,13 @@ function isIncompletePhrase(text) {
                 lines.push(`=== 字幕記録 (${dateStr} ${now.toLocaleTimeString('ja-JP')}) ===\n`);
 
                 cards.forEach((card, index) => {
-                    const timeEl = card.querySelector('time') || card.querySelector('.text-\\[10px\\]');
+                    const timeEl = card.querySelector('time') || card.querySelector('.font-mono') || card.querySelector('.text-\\[10px\\]');
                     const time = timeEl ? timeEl.textContent.trim() : '';
                     const jaEl = card.querySelector('.caption-ja-text');
                     const enEl = card.querySelector('.caption-en-text');
 
                     const jaText = jaEl ? jaEl.textContent.trim() : '';
-                    const enText = enEl ? enEl.textContent.trim() : '';
+                    const enText = (enEl && !enEl.classList.contains('hidden')) ? enEl.textContent.trim() : '';
 
                     if (jaText || enText) {
                         lines.push(`[${time || (index + 1)}]`);
@@ -7077,7 +7110,7 @@ function isIncompletePhrase(text) {
                     const elapsedMins = aiStats.sessionStartTime ? Math.max(1, Math.round((Date.now() - aiStats.sessionStartTime) / 60000)) : 1;
 
                     const avgLatency = aiStats.latencyHistory.length > 0 ? Math.round(aiStats.latencyHistory.reduce((a, b) => a + b, 0) / aiStats.latencyHistory.length) : 0;
-                    const totalReconnects = liveReconnectStats.amenCount + liveReconnectStats.silenceCount + liveReconnectStats.unexpectedCount;
+                    const totalReconnects = (liveReconnectStats.amenCount || 0) + (liveReconnectStats.proactiveCount || 0) + (liveReconnectStats.silenceCount || 0) + (liveReconnectStats.unexpectedCount || 0);
                     const avgReconnectMs = totalReconnects > 0 ? Math.round(liveReconnectStats.totalMs / totalReconnects) : 0;
 
                     let diagText = `==================================================\n` +
@@ -7091,7 +7124,7 @@ function isIncompletePhrase(text) {
                         `・平均AI応答速度: ${avgLatency} ms\n` +
                         `・APIレート制限(429)検知: ${aiStats.rateLimitedCount || 0} 回\n` +
                         `・タイムアウト/エラー: ${aiStats.aiTimeouts} / ${aiStats.aiErrors} 件\n` +
-                        `・Live API 再接続回数: 計 ${totalReconnects} 回 (アーメン計画: ${liveReconnectStats.amenCount}回, 沈黙予防: ${liveReconnectStats.silenceCount}回, 突発復旧: ${liveReconnectStats.unexpectedCount}回)\n` +
+                        `・Live API 再接続回数: 計 ${totalReconnects} 回 (アーメン計画: ${liveReconnectStats.amenCount}回, 寿命予防: ${liveReconnectStats.proactiveCount || 0}回, 沈黙予防: ${liveReconnectStats.silenceCount}回, 突発復旧: ${liveReconnectStats.unexpectedCount}回)\n` +
                         `・Live セッション切替平均速度: ${avgReconnectMs} ms\n` +
                         `・セッション稼働時間: 約 ${elapsedMins} 分\n` +
                         `==================================================\n` +
@@ -12201,10 +12234,12 @@ ${fullText}`;
                 // 文末記号で分割
                 const sentenceSplitRegex = /(?<=[。！？])\s*|(?<!\b(?:Mr|Mrs|Ms|Dr|vs|Pres|Sr|Jr|etc|[A-Z])\.)(?<=[.!?])\s*(?=[A-Z0-9"“'‘]|$)/i;
                 const parts = uncommitted.split(sentenceSplitRegex);
+                let evaluatedCount = 0;
                 let dispatchedAny = false;
                 parts.forEach((p, idx) => {
                     const s = p.trim();
                     if (s && s.length >= 2) {
+                        evaluatedCount++;
                         // 先行コミット済み文とのファジー重複判定（確定推敲テキストおよび結合・巻き戻り検知）
                         let isSimilarToCommitted = false;
                         let matchedCommittedChunk = null;
@@ -12242,7 +12277,7 @@ ${fullText}`;
                                     finalText: s,
                                     similarity: Number((maxSim * 100).toFixed(1))
                                 });
-                                if (diagnosticTelemetryLogs.length > 200) diagnosticTelemetryLogs.shift();
+                                if (diagnosticTelemetryLogs.length > 500) diagnosticTelemetryLogs.shift();
                             }
                             liveCommittedChunks.push(s);
                             if (liveCommittedChunks.length > 150) liveCommittedChunks.shift();
@@ -12255,7 +12290,8 @@ ${fullText}`;
                         }
                     }
                 });
-                if (!dispatchedAny && uncommitted.trim().length >= 2) {
+                // parts 分割で1件も有効評価されなかった場合のみ全文を安全フォールバック評価（既評価分の2重評価・2重ログを防止）
+                if (evaluatedCount === 0 && !dispatchedAny && uncommitted.trim().length >= 2) {
                     const s = uncommitted.trim();
                     let isSimilarToCommitted = false;
                     let matchedCommittedChunk = null;
@@ -12291,7 +12327,7 @@ ${fullText}`;
                                 finalText: s,
                                 similarity: Number((maxSim * 100).toFixed(1))
                             });
-                            if (diagnosticTelemetryLogs.length > 200) diagnosticTelemetryLogs.shift();
+                            if (diagnosticTelemetryLogs.length > 500) diagnosticTelemetryLogs.shift();
                         }
                         liveCommittedChunks.push(s);
                         if (liveCommittedChunks.length > 150) liveCommittedChunks.shift();
@@ -12320,20 +12356,62 @@ ${fullText}`;
         }
 
 
+        // 再接続中に退避した音声リングバッファを新WebSocketへ順序通りフラッシュ
+        function flushReconnectAudioBuffer(ws) {
+            if (!ws || ws.readyState !== WebSocket.OPEN || !liveReconnectAudioBuffer || liveReconnectAudioBuffer.length === 0) return;
+            const buffered = liveReconnectAudioBuffer.splice(0, liveReconnectAudioBuffer.length);
+            console.log(`[Gemini 3.5 Live] 📥 再接続中の音声リングバッファ ${buffered.length} チャンクをシームレス補完送信`);
+            for (const b64 of buffered) {
+                try {
+                    ws.send(JSON.stringify({
+                        realtimeInput: {
+                            audio: {
+                                mimeType: 'audio/pcm;rate=16000',
+                                data: b64
+                            }
+                        }
+                    }));
+                } catch (err) {
+                    console.warn('[Gemini 3.5 Live] リングバッファ送信警告:', err);
+                    break;
+                }
+            }
+        }
+
         // Gemini 3.5 Transcribe Live WebSocket 接続確立 & イベントバインドヘルパー
         async function createLiveWebSocket() {
             if (!geminiApiKey) throw new Error('APIキーが未設定です');
             const wsUrl = `wss://generativelanguage.googleapis.com/ws/google.ai.generativelanguage.v1alpha.GenerativeService.BidiGenerateContent?key=${encodeURIComponent(geminiApiKey.trim())}`;
             const ws = new WebSocket(wsUrl);
+            ws._isSetupComplete = false;
 
             await new Promise((resolve, reject) => {
+                let settled = false;
+                let setupFallbackTimer = null;
+
+                const finishResolve = () => {
+                    if (settled) return;
+                    settled = true;
+                    clearTimeout(timeoutId);
+                    if (setupFallbackTimer) clearTimeout(setupFallbackTimer);
+                    resolve();
+                };
+                const finishReject = (err) => {
+                    if (settled) return;
+                    settled = true;
+                    clearTimeout(timeoutId);
+                    if (setupFallbackTimer) clearTimeout(setupFallbackTimer);
+                    reject(err);
+                };
+
                 const timeoutId = setTimeout(() => {
                     try { ws.close(); } catch(e){}
-                    reject(new Error('Gemini Live 接続タイムアウト (10秒)'));
+                    finishReject(new Error('Gemini Live 接続タイムアウト (10秒)'));
                 }, 10000);
 
+                ws._resolveSetupComplete = finishResolve;
+
                 ws.onopen = () => {
-                    clearTimeout(timeoutId);
                     // 通訳形式（英語スピーチ＋日本語通訳）でも両方を自動認識できるようマルチ言語コードを指定
                     const langCodes = (currentInputLanguage === 'en')
                         ? ['en-US', 'ja-JP']
@@ -12355,52 +12433,60 @@ ${fullText}`;
                         }
                     };
                     ws.send(JSON.stringify(setupMessage));
-                    resolve();
+                    liveSessionOpenedAt = Date.now();
+                    // setupComplete 応答が遅れた場合でも2秒上限でハングを防止
+                    setupFallbackTimer = setTimeout(() => {
+                        ws._isSetupComplete = true;
+                        finishResolve();
+                    }, 2000);
                 };
 
-                ws.onerror = (err) => {
-                    clearTimeout(timeoutId);
-                    reject(new Error('WebSocket 通信エラー'));
+                ws.onerror = () => {
+                    finishReject(new Error('WebSocket 通信エラー'));
+                };
+
+                ws.onmessage = async (event) => {
+                    let data = null;
+                    if (event.data instanceof Blob) {
+                        try { data = JSON.parse(await event.data.text()); } catch(e){}
+                    } else {
+                        try { data = JSON.parse(event.data); } catch(e){}
+                    }
+                    if (!data) return;
+
+                    if (data.setupComplete) {
+                        ws._isSetupComplete = true;
+                        console.log('[Gemini 3.5 Live] Setup complete! Ready for audio.');
+                        if (interimText && (!interimText.textContent || interimText.textContent.includes('接続中') || interimText.textContent.includes('リフレッシュ'))) {
+                            interimText.textContent = '⚡ 音声認識中 (話してください)...';
+                        }
+                        if (typeof ws._resolveSetupComplete === 'function') {
+                            ws._resolveSetupComplete();
+                        }
+                        return;
+                    }
+
+                    try {
+                        const sc = data.serverContent || data;
+                        if (!sc) return;
+
+                        // 1. リアルタイム未確定ストリーム（interimInputTranscription / interim_input_transcription）
+                        const interimObj = sc.interimInputTranscription || sc.interim_input_transcription || sc.interimAudioTranscription || sc.interim_audio_transcription;
+                        if (interimObj && typeof interimObj.text === 'string' && interimObj.text) {
+                            handleLiveTranscribeInterim(interimObj.text);
+                        }
+
+                        // 2. 確定ストリーム（inputTranscription / input_transcription）
+                        const finalObj = sc.inputTranscription || sc.inputAudioTranscription || sc.input_transcription || sc.input_audio_transcription;
+                        if (finalObj && typeof finalObj.text === 'string' && finalObj.text) {
+                            console.log(`[Gemini 3.5 Live] 📥 Google ASR確定テキスト受信 (${finalObj.text.length}文字): "${finalObj.text.slice(0, 30)}..."`);
+                            handleLiveTranscribeFinal(finalObj.text);
+                        }
+                    } catch (msgErr) {
+                        console.error('[Gemini 3.5 Live] ws.onmessage 処理エラー:', msgErr);
+                    }
                 };
             });
-
-            ws.onmessage = async (event) => {
-                let data = null;
-                if (event.data instanceof Blob) {
-                    try { data = JSON.parse(await event.data.text()); } catch(e){}
-                } else {
-                    try { data = JSON.parse(event.data); } catch(e){}
-                }
-                if (!data) return;
-
-                if (data.setupComplete) {
-                    console.log('[Gemini 3.5 Live] Setup complete! Ready for audio.');
-                    if (interimText && (!interimText.textContent || interimText.textContent.includes('接続中') || interimText.textContent.includes('リフレッシュ'))) {
-                        interimText.textContent = '⚡ 音声認識中 (話してください)...';
-                    }
-                    return;
-                }
-
-                try {
-                    const sc = data.serverContent || data;
-                    if (!sc) return;
-
-                    // 1. リアルタイム未確定ストリーム（interimInputTranscription / interim_input_transcription）
-                    const interimObj = sc.interimInputTranscription || sc.interim_input_transcription || sc.interimAudioTranscription || sc.interim_audio_transcription;
-                    if (interimObj && typeof interimObj.text === 'string' && interimObj.text) {
-                        handleLiveTranscribeInterim(interimObj.text);
-                    }
-
-                    // 2. 確定ストリーム（inputTranscription / input_transcription）
-                    const finalObj = sc.inputTranscription || sc.inputAudioTranscription || sc.input_transcription || sc.input_audio_transcription;
-                    if (finalObj && typeof finalObj.text === 'string' && finalObj.text) {
-                        console.log(`[Gemini 3.5 Live] 📥 Google ASR確定テキスト受信 (${finalObj.text.length}文字): "${finalObj.text.slice(0, 30)}..."`);
-                        handleLiveTranscribeFinal(finalObj.text);
-                    }
-                } catch (msgErr) {
-                    console.error('[Gemini 3.5 Live] ws.onmessage 処理エラー:', msgErr);
-                }
-            };
 
             ws.onclose = (event) => {
                 console.warn(`[Gemini 3.5 Live] WebSocket closed: ${event.code}`);
@@ -12443,6 +12529,7 @@ ${fullText}`;
                 // 新しいWebSocket接続を確立（マイクやAudioContextは一切止めずに継続）
                 const newWs = await createLiveWebSocket();
                 liveWs = newWs;
+                liveConsecutiveFailureCount = 0;
 
                 // 古いWebSocketを安全に切断（oncloseコールバックを解除して突発検知を抑制）
                 if (oldWs) {
@@ -12458,6 +12545,9 @@ ${fullText}`;
                 const latencyMs = Date.now() - startTime;
                 lastLiveSpeechTimestamp = Date.now();
                 isRefreshingLiveWs = false;
+
+                // 新セッション確立直後に、再接続中に退避していた音声リングバッファを送信
+                flushReconnectAudioBuffer(newWs);
 
                 // 新セッション確立に伴い、Google側の累積ストリームもクリアされるため、
                 // コミット済みチャンク履歴を新セッション向けにリセット（話者交代時の誤ブロックを完全防止）
@@ -12486,8 +12576,25 @@ ${fullText}`;
             } catch (err) {
                 const latencyMs = Date.now() - startTime;
                 isRefreshingLiveWs = false;
+                liveConsecutiveFailureCount++;
                 logLiveReconnectEvent(reason, latencyMs, false, err.message);
-                console.error(`[Gemini 3.5 Live] ❌ セッション再接続失敗 [理由: ${reason}] (${latencyMs}ms):`, err);
+                console.error(`[Gemini 3.5 Live] ❌ セッション再接続失敗 [理由: ${reason}] (${latencyMs}ms, 連続${liveConsecutiveFailureCount}回目):`, err);
+
+                // 3回連続失敗時、標準Web Speech APIが使えるブラウザであれば自動退避フォールバック
+                const hasWebSpeech = !!(window.SpeechRecognition || window.webkitSpeechRecognition) && !!recognition;
+                if (isLiveTranscribing && liveConsecutiveFailureCount >= 3 && hasWebSpeech) {
+                    console.warn('[Gemini 3.5 Live] ⚠️ 3回連続失敗のため標準音声認識(Web Speech API)へ自動退避します。');
+                    stopGeminiLiveTranscribe();
+                    isRecognizing = true;
+                    updateSpeechUI(true);
+                    if (interimText) {
+                        interimText.textContent = '⚠️ Gemini Live 接続が不安定なため、自動的に標準音声認識へ切り替えました。';
+                    }
+                    if (typeof safeStartRecognition === 'function') {
+                        safeStartRecognition();
+                    }
+                    return;
+                }
 
                 // 失敗した場合は3秒後に再試行
                 if (isLiveTranscribing) {
@@ -12517,7 +12624,13 @@ ${fullText}`;
                 liveSpeakingDurationMs = 0;
                 liveSilenceDurationMs = 0;
                 liveForceSilenceChunksRemaining = 0;
+            liveReconnectAudioBuffer = [];
+            liveSessionOpenedAt = 0;
+            liveConsecutiveFailureCount = 0;
                 liveSentenceDispatchQueue = [];
+                liveReconnectAudioBuffer = [];
+                liveConsecutiveFailureCount = 0;
+                liveSessionOpenedAt = 0;
                 if (liveSentenceDispatchTimer) {
                     clearInterval(liveSentenceDispatchTimer);
                     liveSentenceDispatchTimer = null;
@@ -12573,7 +12686,7 @@ ${fullText}`;
 
                 liveScriptProcessor = liveAudioContext.createScriptProcessor(CHUNK_SIZE, 1, 1);
                 liveScriptProcessor.onaudioprocess = (event) => {
-                    if (!isLiveTranscribing || isRefreshingLiveWs || !liveWs || liveWs.readyState !== WebSocket.OPEN) return;
+                    if (!isLiveTranscribing) return;
                     const inputFloat32 = event.inputBuffer.getChannelData(0);
 
                     let maxAmp = 0;
@@ -12593,7 +12706,10 @@ ${fullText}`;
                     if (maxAmp >= SILENCE_THRESHOLD) {
                         liveSpeakingDurationMs += chunkMs;
                         liveSilenceDurationMs = 0;
-                        lastLiveSpeechTimestamp = Date.now();
+                        // 突発ノイズ（エアコン/ドア音）で沈黙監視がリセットされないよう180ms以上の連続有音のみ発話認定
+                        if (liveSpeakingDurationMs >= 180) {
+                            lastLiveSpeechTimestamp = Date.now();
+                        }
                     } else {
                         liveSilenceDurationMs += chunkMs;
                         if (liveSilenceDurationMs >= 350) {
@@ -12601,18 +12717,20 @@ ${fullText}`;
                         }
                     }
 
+                    // 約9分51秒のサーバー側強制切断（UNEXPECTED_CLOSE）を先回り回避する計画ローテーション
+                    // 開始8分30秒（510秒）以降の最初の息継ぎポーズ（>=350ms）、または安全限界9分15秒（555秒）で切替
+                    const sessionAgeMs = liveSessionOpenedAt ? (Date.now() - liveSessionOpenedAt) : 0;
+                    if (!isRefreshingLiveWs && ((sessionAgeMs >= 510000 && liveSilenceDurationMs >= 350) || sessionAgeMs >= 555000)) {
+                        console.log(`[Gemini 3.5 Live] ⏱️ セッション経過 ${Math.round(sessionAgeMs / 1000)}秒到達。強制切断前に計画ローテーションを実行します。`);
+                        liveSessionOpenedAt = Date.now();
+                        refreshGeminiLiveSession('PROACTIVE_AGE_REFRESH');
+                    }
+
                     const downsampled = downsampleTo16k(inputFloat32, liveAudioContext.sampleRate);
                     const pcm16 = new Int16Array(downsampled.length);
 
                     // 【インテリジェント・ブレス検知 & 4秒強制ブレス・インジェクション】
-                    // 1. 話者が180ms以上息継ぎ（ポーズ）をしている場合:
-                    //    環境ノイズがGoogleのサーバーVADを妨害しないよう、完全無音（ゼロPCM）を送信してターン区切りを即座に確定
                     const isBreathPause = (liveSilenceDurationMs >= BREATH_PAUSE_MS);
-
-                    // 2. 早口で連続発話が3.8秒（3800ms）を超え、音の谷間（maxAmp < 0.22）が訪れた場合、
-                    //    または4.5秒（4500ms）一度も途切れず連続発話した場合（安全限界）:
-                    //    たった1チャンク（42ms）ではなく、GoogleサーバーVADが確実に「息継ぎ（ターン終了）」と判定する
-                    //    約400ms（約9チャンク分）の完全無音（ゼロPCM）を連続注入してGoogleに文確定を強制発射させる！
                     const shouldTriggerBreathInjection = (liveSpeakingDurationMs >= 3800 && maxAmp < 0.22) || (liveSpeakingDurationMs >= 4500);
                     if (shouldTriggerBreathInjection && liveForceSilenceChunksRemaining <= 0) {
                         const chunksFor400ms = Math.max(8, Math.round(400 / (chunkMs || 42.6)));
@@ -12634,17 +12752,28 @@ ${fullText}`;
                     }
 
                     const base64 = arrayBufferToBase64(pcm16.buffer);
-                    try {
-                        liveWs.send(JSON.stringify({
-                            realtimeInput: {
-                                audio: {
-                                    mimeType: 'audio/pcm;rate=16000',
-                                    data: base64
+                    if (!isRefreshingLiveWs && liveWs && liveWs.readyState === WebSocket.OPEN && liveWs._isSetupComplete) {
+                        if (liveReconnectAudioBuffer.length > 0) {
+                            flushReconnectAudioBuffer(liveWs);
+                        }
+                        try {
+                            liveWs.send(JSON.stringify({
+                                realtimeInput: {
+                                    audio: {
+                                        mimeType: 'audio/pcm;rate=16000',
+                                        data: base64
+                                    }
                                 }
-                            }
-                        }));
-                    } catch (sendErr) {
-                        console.warn('[Gemini 3.5 Live] Audio send error:', sendErr);
+                            }));
+                        } catch (sendErr) {
+                            console.warn('[Gemini 3.5 Live] Audio send error:', sendErr);
+                        }
+                    } else {
+                        // 再接続・setupComplete待機中は破棄せずリングバッファ（最大50チャンク≒2.1秒分）に退避
+                        liveReconnectAudioBuffer.push(base64);
+                        if (liveReconnectAudioBuffer.length > 50) {
+                            liveReconnectAudioBuffer.shift();
+                        }
                     }
                 };
 
@@ -12686,6 +12815,9 @@ ${fullText}`;
                 liveMaxCommitWatchdog = null;
             }
             liveForceSilenceChunksRemaining = 0;
+            liveReconnectAudioBuffer = [];
+            liveSessionOpenedAt = 0;
+            liveConsecutiveFailureCount = 0;
             while (liveSentenceDispatchQueue.length > 0) {
                 const queued = liveSentenceDispatchQueue.shift();
                 if (queued) {
@@ -12751,58 +12883,37 @@ ${fullText}`;
             startAudioLevelMonitor(currentSelectedDevice);
         }
 
-        // ==================== 音声認識エンジン（無音タイムアウト no-speech 自動継続対応） ====================
+        // ==================== 共通バッチバッファ・配信パイプライン（Web Speech / Gemini Live 共通） ====================
 
-        function initSpeechRecognition() {
+        // Web Speech API 未対応環境でも Gemini Live や操作ボタンを動かすためのトップレベル共有状態
+        let lastCommittedInterim = '';
+        let currentUnhandledText = '';
+        let lastInterimCommitTime = 0;
+        let flushUnhandledInterim = () => {};
+        let safeStartRecognition = () => {};
 
-            const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+        // 音声認識で確定した文章をバッファに蓄積し、最初の文到着から一定時間後にまとめてGemini APIで一括処理
 
-            
+        const batchBuffer = [];        // {rawChunk, preCorrected, dictChanged, provisionalId} の配列
 
-            if (!SpeechRecognition) {
+        let batchTimer = null;         // バッチタイマーID
 
-                interimText.textContent = 'お使いのブラウザはWeb Speech APIに対応していません。Google ChromeまたはMicrosoft Edgeをご利用ください。';
+        const BATCH_INTERVAL_MS = 3000; // バッチ最大待機間隔（3秒）
+        const MAX_BATCH_SENTENCES = 3;  // 1回のGeminiバッチ上限文数（3文で即時発射 ＆ 応答2秒台を死守）
 
-                return;
+        let provisionalIdCounter = 0;  // 仮表示ID管理用
 
-            }
+        let isBatchFlushing = false;   // Bug-03修正: バッチ処理排他ロック（並行実行防止）
 
+        let incompleteHoldTimer = null; // 未完フレーズ孤立防止タイマー（最大7秒待機）
 
+        const recentBatchInputHistory = []; // 直近バッチ投入履歴（多層巻き戻り・二重投入防止用）
 
-            recognition = new SpeechRecognition();
-
-            recognition.continuous = true;
-
-            recognition.interimResults = true;
-
-            recognition.lang = (INPUT_LANG_CONFIG[currentInputLanguage] && INPUT_LANG_CONFIG[currentInputLanguage].langCode) || 'ja-JP';
-
-
-
-            // ==================== 5秒バッチバッファ機構 ====================
-
-            // 音声認識で確定した文章をバッファに蓄積し、最初の文到着から5秒後にまとめてGemini APIで一括処理
-
-            const batchBuffer = [];        // {rawChunk, preCorrected, dictChanged, provisionalId} の配列
-
-            let batchTimer = null;         // バッチタイマーID
-
-            const BATCH_INTERVAL_MS = 3000; // バッチ最大待機間隔（3秒）
-            const MAX_BATCH_SENTENCES = 3;  // 1回のGeminiバッチ上限文数（3文で即時発射 ＆ 応答2秒台を死守）
-
-            let provisionalIdCounter = 0;  // 仮表示ID管理用
-
-            let isBatchFlushing = false;   // Bug-03修正: バッチ処理排他ロック（並行実行防止）
-
-            let incompleteHoldTimer = null; // 未完フレーズ孤立防止タイマー（最大7秒待機）
-
-            const recentBatchInputHistory = []; // 直近バッチ投入履歴（多層巻き戻り・二重投入防止用）
-
-            // 新話者交代時（アーメン等）のバッチ履歴リフレッシュ
-            function resetRecentBatchHistoryForNewSpeaker() {
-                recentBatchInputHistory.length = 0;
-            }
-            window.resetRecentBatchHistoryForNewSpeaker = resetRecentBatchHistoryForNewSpeaker;
+        // 新話者交代時（アーメン等）のバッチ履歴リフレッシュ
+        function resetRecentBatchHistoryForNewSpeaker() {
+            recentBatchInputHistory.length = 0;
+        }
+        window.resetRecentBatchHistoryForNewSpeaker = resetRecentBatchHistoryForNewSpeaker;
 
 
 
@@ -13264,7 +13375,8 @@ ${fullText}`;
                                 text: processedChunk,
                                 englishText: englishText,
                                 translations: translations,
-                                isAiApplied: isAi
+                                isAiApplied: isAi,
+                                isProvisional: false
                             });
                             updateHostTranscript(item.id, processedChunk, englishText, isAi, translations);
                             finalAction = 'UPDATE_BROADCAST';
@@ -13611,21 +13723,42 @@ ${fullText}`;
 
 
 
-            // 現在の未確定音声ストリームにおける追跡
+        // ==================== Web Speech API エンジン初期化（非対応環境でも共通パイプライン・ボタンは維持） ====================
 
-            let lastCommittedInterim = '';
+        function initSpeechRecognition() {
+
+            const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+
+            if (!SpeechRecognition) {
+                if (interimText && selectedAsrEngine !== 'gemini-live') {
+                    interimText.textContent = 'お使いのブラウザはWeb Speech APIに対応していません（Gemini Live認識モードをご利用ください）。';
+                }
+                return;
+            }
+
+            recognition = new SpeechRecognition();
+
+            recognition.continuous = true;
+
+            recognition.interimResults = true;
+
+            recognition.lang = (INPUT_LANG_CONFIG[currentInputLanguage] && INPUT_LANG_CONFIG[currentInputLanguage].langCode) || 'ja-JP';
+
+            // 現在の未確定音声ストリームにおける追跡（トップレベル共有変数を初期化）
+
+            lastCommittedInterim = '';
 
             let silenceCommitTimer = null;
 
-            let lastInterimCommitTime = 0;
+            lastInterimCommitTime = 0;
 
-            let currentUnhandledText = '';
+            currentUnhandledText = '';
 
             const committedChunkHistory = [];
 
 
 
-            function flushUnhandledInterim() {
+            flushUnhandledInterim = function() {
 
                 if (silenceCommitTimer) {
 
@@ -13672,7 +13805,7 @@ ${fullText}`;
 
 
 
-            function safeStartRecognition() {
+            safeStartRecognition = function() {
 
                 if (!isRecognizing) return;
 
@@ -13918,7 +14051,11 @@ ${fullText}`;
 
 
 
-            toggleRecognitionBtn.onclick = function() {
+        }
+
+        // ==================== ホスト操作ボタンバインディング（認識エンジン非依存） ====================
+
+        if (toggleRecognitionBtn) toggleRecognitionBtn.onclick = function() {
 
                 if (isRecognizing) {
 
@@ -13968,6 +14105,14 @@ ${fullText}`;
                             }
                         });
                     } else {
+                        if (!recognition) {
+                            isRecognizing = false;
+                            updateSpeechUI(false);
+                            if (interimText) {
+                                interimText.textContent = 'お使いのブラウザはWeb Speech APIに対応していません。Gemini Live認識モードをご利用いただくかChrome/Edgeをお使いください。';
+                            }
+                            return;
+                        }
                         safeStartRecognition();
                     }
 
@@ -13977,7 +14122,7 @@ ${fullText}`;
 
 
 
-            clearTranscriptsBtn.onclick = function() {
+        if (clearTranscriptsBtn) clearTranscriptsBtn.onclick = function() {
 
                 if (transcriptHistory.length > 0) {
 
@@ -14005,12 +14150,10 @@ ${fullText}`;
 
             };
 
-            const quickBreadBtn = document.getElementById('quickSacramentBreadBtn');
-            const quickWaterBtn = document.getElementById('quickSacramentWaterBtn');
-            if (quickBreadBtn) quickBreadBtn.onclick = () => dispatchSacramentPrayer('bread');
-            if (quickWaterBtn) quickWaterBtn.onclick = () => dispatchSacramentPrayer('water');
-
-        }
+        const quickBreadBtn = document.getElementById('quickSacramentBreadBtn');
+        const quickWaterBtn = document.getElementById('quickSacramentWaterBtn');
+        if (quickBreadBtn) quickBreadBtn.onclick = () => dispatchSacramentPrayer('bread');
+        if (quickWaterBtn) quickWaterBtn.onclick = () => dispatchSacramentPrayer('water');
 
 
 
@@ -14889,7 +15032,7 @@ ${fullText}`;
                                 subText = data.text || data.originalText || '';
                             } else if (data.text) {
                                 try {
-                                    mainText = await translateText(data.text, targetLang);
+                                    mainText = await translateText(data.text, targetLang, data.sourceLang || 'ja');
                                     subText = data.text;
                                 } catch (e) {
                                     mainText = data.text;
@@ -14935,7 +15078,7 @@ ${fullText}`;
                         } else if (data.text) {
                             // 直接翻訳がない外国語の場合はクライアント翻訳
                             try {
-                                const translated = await translateText(data.text, targetLang);
+                                const translated = await translateText(data.text, targetLang, data.sourceLang || 'ja');
                                 if (jaTextEl) jaTextEl.textContent = translated;
                                 if (enTextEl) {
                                     enTextEl.innerHTML = formatJapaneseWithBudouX(data.text);
@@ -14957,6 +15100,8 @@ ${fullText}`;
                                 badgeEl.innerHTML = getBadgeHtml('ai', targetLang);
                             } else if (data.isProvisional) {
                                 badgeEl.innerHTML = getBadgeHtml('realtime', targetLang);
+                            } else {
+                                badgeEl.innerHTML = '';
                             }
                         }
 
@@ -15006,7 +15151,7 @@ ${fullText}`;
                                 subText = item.text || '';
                             } else if (item.text) {
                                 try {
-                                    mainText = await translateText(item.text, targetLang);
+                                    mainText = await translateText(item.text, targetLang, item.sourceLang || 'ja');
                                     subText = item.text;
                                 } catch(e) {
                                     mainText = item.text;
@@ -15028,14 +15173,22 @@ ${fullText}`;
                         console.error('Viewer sync_history error:', err);
                     });
                 } else if (data.type === 'remove_caption') {
-                    if (data.id && viewerCaptionFeed) {
-                        const card = viewerCaptionFeed.querySelector(`[data-caption-id="${data.id}"]`);
-                        if (card) {
-                            card.remove();
-                            if (viewerCardCount > 0) viewerCardCount--;
-                            if (totalCardsCount) totalCardsCount.textContent = viewerCardCount;
+                    // S-1修正: 翻訳待ち中のカード削除空振りを防ぐため、viewerCaptionQueue 内で順序同期して削除実行
+                    viewerCaptionQueue = viewerCaptionQueue.then(() => {
+                        if (data.id && viewerCaptionFeed) {
+                            const safeId = (typeof CSS !== 'undefined' && typeof CSS.escape === 'function')
+                                ? CSS.escape(String(data.id))
+                                : String(data.id).replace(/"/g, '\\"');
+                            const card = viewerCaptionFeed.querySelector(`[data-caption-id="${safeId}"]`);
+                            if (card) {
+                                card.remove();
+                                if (viewerCardCount > 0) viewerCardCount--;
+                                if (totalCardsCount) totalCardsCount.textContent = viewerCardCount;
+                            }
                         }
-                    }
+                    }).catch(err => {
+                        console.error('Viewer remove_caption error:', err);
+                    });
                 }
             });
 
@@ -15198,8 +15351,8 @@ ${fullText}`;
             const targetLang = targetLangSelect ? targetLangSelect.value : 'ja';
             let translatedText = japaneseText;
 
-            if (targetLang !== 'ja') {
-                translatedText = await translateText(japaneseText, targetLang);
+            if (targetLang !== sourceLang) {
+                translatedText = await translateText(japaneseText, targetLang, sourceLang);
             }
 
             appendViewerCaption(translatedText, japaneseText, timestamp, sourceLang, captionId, isProvisional);
@@ -15215,11 +15368,14 @@ ${fullText}`;
 
 
 
-        async function translateText(text, targetLang) {
+        async function translateText(text, targetLang, sourceLang = 'ja') {
 
             if (!text || !text.trim()) return text;
 
-            const cacheKey = `${targetLang}:${text.trim()}`;
+            const srcLang = (sourceLang || 'ja').trim();
+            if (srcLang === targetLang) return text;
+
+            const cacheKey = `${srcLang}->${targetLang}:${text.trim()}`;
 
             if (translationCache.has(cacheKey)) {
 
@@ -15243,19 +15399,26 @@ ${fullText}`;
 
 
 
-                const myMemoryUrl = `https://api.mymemory.translated.net/get?q=${encodeURIComponent(text)}&langpair=ja|${targetLang}&de=lds.church.caption@example.com`;
+                const myMemoryUrl = `https://api.mymemory.translated.net/get?q=${encodeURIComponent(text)}&langpair=${encodeURIComponent(srcLang)}|${encodeURIComponent(targetLang)}&de=lds.church.caption@example.com`;
 
                 const res = await fetch(myMemoryUrl, { signal: controller1.signal });
 
                 clearTimeout(timer1);
 
-
+                if (!res.ok) {
+                    throw new Error(`MyMemory HTTP ${res.status}`);
+                }
 
                 const data = await res.json();
+                const statusNum = Number(data && data.responseStatus);
+                const candidateText = (data && data.responseData && data.responseData.translatedText)
+                    ? String(data.responseData.translatedText)
+                    : '';
 
-                if (data && data.responseData && data.responseData.translatedText) {
+                // HTTP・responseStatus 200 かつ警告文でない場合のみキャッシュ＆返却（キャッシュ汚染完全防止）
+                if (statusNum === 200 && candidateText && !/MYMEMORY WARNING/i.test(candidateText)) {
 
-                    rawTranslation = data.responseData.translatedText;
+                    rawTranslation = candidateText;
 
                     const finalResult = applyTargetGlossary(rawTranslation, targetLang);
 
@@ -15297,33 +15460,37 @@ ${fullText}`;
 
 
 
-                const fallbackUrl = `https://translate.googleapis.com/translate_a/single?client=gtx&sl=ja&tl=${targetLang}&dt=t&q=${encodeURIComponent(text)}`;
+                const fallbackUrl = `https://translate.googleapis.com/translate_a/single?client=gtx&sl=${encodeURIComponent(srcLang)}&tl=${encodeURIComponent(targetLang)}&dt=t&q=${encodeURIComponent(text)}`;
 
                 const res = await fetch(fallbackUrl, { signal: controller2.signal });
 
                 clearTimeout(timer2);
 
-
+                if (!res.ok) {
+                    throw new Error(`Google Translate proxy HTTP ${res.status}`);
+                }
 
                 const data = await res.json();
 
-                if (data && data[0]) {
+                if (data && Array.isArray(data[0])) {
 
-                    rawTranslation = data[0].map(item => item[0]).join('');
+                    rawTranslation = data[0].map(item => (item && item[0]) ? item[0] : '').join('');
 
-                    const finalResult = applyTargetGlossary(rawTranslation, targetLang);
+                    if (rawTranslation) {
+                        const finalResult = applyTargetGlossary(rawTranslation, targetLang);
 
-                    translationCache.set(cacheKey, finalResult);
+                        translationCache.set(cacheKey, finalResult);
 
-                    if (translationCache.size > MAX_TRANSLATION_CACHE) {
+                        if (translationCache.size > MAX_TRANSLATION_CACHE) {
 
-                        const firstKey = translationCache.keys().next().value;
+                            const firstKey = translationCache.keys().next().value;
 
-                        translationCache.delete(firstKey);
+                            translationCache.delete(firstKey);
 
+                        }
+
+                        return finalResult;
                     }
-
-                    return finalResult;
 
                 }
 
@@ -15343,15 +15510,15 @@ ${fullText}`;
 
 
 
-            const fallbackResult = applyTargetGlossary(rawTranslation, targetLang);
-
-            translationCache.set(cacheKey, fallbackResult);
-
-            return fallbackResult;
+            // 両API失敗時は一時障害から後日回復できるようキャッシュへ書き込まない
+            return applyTargetGlossary(rawTranslation, targetLang);
 
         }
 
 
+
+        // ラテン文字系言語（部分一致による単語破壊防止のため前後文字境界ガードを適用）
+        const LATIN_BOUNDARY_LANGS = new Set(['en', 'tl', 'pt', 'es']);
 
         function applyTargetGlossary(text, lang) {
 
@@ -15362,14 +15529,16 @@ ${fullText}`;
             const dict = TARGET_GLOSSARY[lang];
 
             const keys = Object.keys(dict).sort((a, b) => b.length - a.length);
-
-
+            const useWordBoundary = LATIN_BOUNDARY_LANGS.has(lang);
 
             for (const key of keys) {
 
                 const val = dict[key];
-
-                const regex = new RegExp(escapeRegExp(key), 'gi');
+                const escaped = escapeRegExp(key);
+                const pattern = useWordBoundary
+                    ? `(?<![A-Za-z0-9\\u00C0-\\u024F])${escaped}(?![A-Za-z0-9\\u00C0-\\u024F])`
+                    : escaped;
+                const regex = new RegExp(pattern, 'gi');
 
                 result = result.replace(regex, val);
 
@@ -15846,7 +16015,7 @@ ${fullText}`;
                 } else if (newLang === 'en') {
                     main = en || '';
                     if (!main && ja) {
-                        try { main = await translateText(ja, 'en'); } catch(e){ main = ja; }
+                        try { main = await translateText(ja, 'en', 'ja'); } catch(e){ main = ja; }
                     }
                     sub = (ja && normalizeCaption(ja) !== normalizeCaption(main)) ? ja : '';
                 } else {
@@ -15855,14 +16024,14 @@ ${fullText}`;
                         sub = ja || en || '';
                     } else if (ja) {
                         try {
-                            main = await translateText(ja, newLang);
+                            main = await translateText(ja, newLang, 'ja');
                         } catch(e) {
                             main = ja;
                         }
                         sub = ja;
                     } else if (en) {
                         try {
-                            main = await translateText(en, newLang);
+                            main = await translateText(en, newLang, 'en');
                         } catch(e) {
                             main = en;
                         }
@@ -15919,6 +16088,7 @@ ${fullText}`;
             const existingCards = viewerCaptionFeed.querySelectorAll('.caption-card');
             if (existingCards.length >= MAX_VISIBLE_CARDS) {
                 existingCards[0].remove();
+                if (viewerCardCount > 0) viewerCardCount--;
             }
 
             viewerCardCount++;
