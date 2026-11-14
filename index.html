@@ -3157,6 +3157,8 @@
 
             "ひのさかえ": "日の栄え",
 
+            "日の栄え": "日の栄え",
+
             "日の栄": "日の栄え",
 
             "日の境": "日の栄え",
@@ -6226,8 +6228,9 @@ function isIncompletePhrase(text) {
                     });
                 }
 
-                // 既存カードの本文・訳文を選択言語へ即座に一括再描画
-                rerenderExistingViewerCards(newLang);
+                // 既存カードの本文・訳文を選択言語へ即座に一括再描画（世代管理付き）
+                const renderGen = ++viewerRenderGeneration;
+                rerenderExistingViewerCards(newLang, renderGen);
 
                 // ホストへ言語選択変更を通知（オンデマンド他言語翻訳を自動起動）
                 if (hostConnection && hostConnection.open) {
@@ -7968,7 +7971,33 @@ function isIncompletePhrase(text) {
 
         function rebuildDictionaryRegexCache() {
 
-            const keys = Object.keys(churchDictionary).filter(k => k && k.trim());
+            const effectiveDict = {};
+            const existingLowerKeys = new Set();
+            const nonIdentityEntries = [];
+
+            for (const [k, v] of Object.entries(churchDictionary || {})) {
+                if (!k || !k.trim() || typeof v !== 'string') continue;
+                effectiveDict[k] = v;
+                const lowerKey = k.toLowerCase();
+                existingLowerKeys.add(lowerKey);
+                if (v.trim() && lowerKey !== v.toLowerCase()) {
+                    nonIdentityEntries.push([k, v]);
+                }
+            }
+
+            // 正しい正式用語（ターゲット値）に短い変換前キーが部分一致して「日の栄え→日の栄ええ」のように文字増殖するのを防止
+            const targetValues = new Set(nonIdentityEntries.map(([, v]) => v));
+            targetValues.forEach(targetVal => {
+                const lowerTarget = targetVal.toLowerCase();
+                if (existingLowerKeys.has(lowerTarget)) return;
+                const hasOverlap = nonIdentityEntries.some(([k]) => lowerTarget.includes(k.toLowerCase()) && k.length < targetVal.length);
+                if (hasOverlap) {
+                    effectiveDict[targetVal] = targetVal;
+                    existingLowerKeys.add(lowerTarget);
+                }
+            });
+
+            const keys = Object.keys(effectiveDict);
 
             if (keys.length === 0) {
 
@@ -7988,7 +8017,7 @@ function isIncompletePhrase(text) {
 
             keys.forEach(k => {
 
-                compiledDictLookup[k.toLowerCase()] = churchDictionary[k];
+                compiledDictLookup[k.toLowerCase()] = effectiveDict[k];
 
             });
 
@@ -8882,7 +8911,7 @@ function isIncompletePhrase(text) {
                 if (geminiCallTimestampsWindow.length >= 13) {
                     const oldestTimestamp = geminiCallTimestampsWindow[0];
                     const waitMsForSlot = 60000 - (currentNow - oldestTimestamp) + 100;
-                    if (waitMsForSlot > 0 && waitMsForSlot <= 3500) {
+                    if (waitMsForSlot > 0 && waitMsForSlot <= 6000) {
                         await new Promise(resolve => setTimeout(resolve, waitMsForSlot));
                         currentNow = Date.now();
                         while (geminiCallTimestampsWindow.length > 0 && (currentNow - geminiCallTimestampsWindow[0]) > 60000) {
@@ -9098,9 +9127,9 @@ function isIncompletePhrase(text) {
                     const modelName = candidateModels[i];
                     let modelSuccess = false;
 
-                    // モデル単位の個別タイムアウト（テスト時は15秒、本番時は8.5秒: 混雑時は素早く次モデルへバトンタッチ）
+                    // モデル単位の個別タイムアウト（テスト時は15秒、本番時は5.0秒: 詰まり時は素早く次モデルへバトンタッチ）
                     const modelController = new AbortController();
-                    const perModelTimeoutMs = isTest ? 15000 : 8500;
+                    const perModelTimeoutMs = isTest ? 15000 : 5000;
                     const modelTimeoutId = setTimeout(() => {
                         modelController.abort(new Error(`モデル ${modelName} タイムアウト (${perModelTimeoutMs / 1000}秒)`));
                     }, perModelTimeoutMs);
@@ -13118,6 +13147,7 @@ ${fullText}`;
                         englishText: null,
                         translations: null,
                         isProvisional: true,
+                        expectAiUpdate: !!(isGeminiAiEnabled && geminiApiKey && geminiApiKey.trim()),
                         sectionType: currentSectionType,
                         sourceLang: currentInputLanguage || 'ja',
                         originalText: trimmedRaw,
@@ -13344,6 +13374,22 @@ ${fullText}`;
                         }
                     }
 
+                    // 【英訳抜け自動フォールバック補填（二重安全ネット・並列実行）】
+                    // Geminiが出力カットや省略で英訳を返さなかった項目を一斉並列で機械翻訳補填し、バッチ全体の待ち時間を短縮
+                    const batchSourceLang = currentInputLanguage || 'ja';
+                    await Promise.all(sentences.map(async (resObj) => {
+                        const hasEn = resObj && resObj.en && String(resObj.en).trim();
+                        if (hasEn) return;
+                        const textForEn = (resObj && resObj.ja) ? String(resObj.ja).trim() : '';
+                        if (!textForEn) return;
+                        try {
+                            const fallbackEn = await translateText(textForEn, 'en', batchSourceLang);
+                            if (resObj) resObj.en = fallbackEn;
+                        } catch (te) {
+                            console.warn('英訳自動補填フォールバックエラー:', te.message);
+                        }
+                    }));
+
                     // 結果を1文ずつ配信/手動キューに振り分け
 
                     for (let idx = 0; idx < sentences.length; idx++) {
@@ -13351,17 +13397,7 @@ ${fullText}`;
                         const item = items[idx] || {};
                         const rawChunk = result.rawChunk || item.rawChunk || '';
                         const processedChunk = result.ja || item.preCorrected || rawChunk;
-
-                        // 【英訳抜け自動フォールバック補填（二重安全ネット）】
-                        // Geminiが出力カットや省略で英訳を返さなかった場合でも、機械翻訳(translateText)で即座に補填し空白配信を100%防止
-                        let englishText = (result.en && String(result.en).trim()) ? String(result.en).trim() : null;
-                        if (!englishText && processedChunk && processedChunk.trim()) {
-                            try {
-                                englishText = await translateText(processedChunk, 'en');
-                            } catch (te) {
-                                console.warn('英訳自動補填フォールバックエラー:', te.message);
-                            }
-                        }
+                        const englishText = (result.en && String(result.en).trim()) ? String(result.en).trim() : null;
                         const translations = result.translations || null;
                         const isAi = isGeminiAiEnabled && !!geminiApiKey && !!result.isAiSuccess;
                         const isEdited = processedChunk !== rawChunk;
@@ -15003,8 +15039,8 @@ ${fullText}`;
                             const subText = (targetLang !== sourceLang) ? refinedSubText : '';
                             appendViewerCaption(directTranslation, subText, data.timestamp, sourceLang, data.id, !!data.isProvisional, data.text, data.englishText || null, data.translations || null);
                         } else {
-                            // フォールバック: スマホ側の機械翻訳(gtx) + ローカル教会用語置換
-                            await handleIncomingCaption(data.text, data.timestamp, sourceLang, data.id, !!data.isProvisional);
+                            // フォールバック: スマホ側の機械翻訳（AI更新待ちの仮字幕時はキャッシュのみ参照し外部API連打を抑制）
+                            await handleIncomingCaption(data.text, data.timestamp, sourceLang, data.id, !!data.isProvisional, data.expectAiUpdate !== false);
                         }
                     }).catch(err => {
                         console.error('Viewer caption processing error:', err);
@@ -15167,7 +15203,7 @@ ${fullText}`;
                         }
 
                         if (hasUpdatedExisting) {
-                            await rerenderExistingViewerCards(targetLang);
+                            await rerenderExistingViewerCards(targetLang, viewerRenderGeneration);
                         }
                     }).catch(err => {
                         console.error('Viewer sync_history error:', err);
@@ -15347,15 +15383,30 @@ ${fullText}`;
 
 
 
-        async function handleIncomingCaption(japaneseText, timestamp, sourceLang = 'ja', captionId = null, isProvisional = false) {
+        async function handleIncomingCaption(japaneseText, timestamp, sourceLang = 'ja', captionId = null, isProvisional = false, expectAiUpdate = true) {
             const targetLang = targetLangSelect ? targetLangSelect.value : 'ja';
-            let translatedText = japaneseText;
+            const srcLang = (sourceLang || 'ja').trim();
+            const rawJaText = (srcLang === 'ja') ? japaneseText : null;
+            const rawEnText = (srcLang === 'en') ? japaneseText : null;
 
-            if (targetLang !== sourceLang) {
-                translatedText = await translateText(japaneseText, targetLang, sourceLang);
+            if (targetLang === srcLang) {
+                appendViewerCaption(japaneseText, '', timestamp, srcLang, captionId, isProvisional, rawJaText, rawEnText);
+                return;
             }
 
-            appendViewerCaption(translatedText, japaneseText, timestamp, sourceLang, captionId, isProvisional);
+            // A-1修正: AI確定版が直後に届く暫定字幕では外部翻訳APIを叩かず、キャッシュヒット時のみ即時適用・未キャッシュなら原文のまま待機表示
+            if (isProvisional && expectAiUpdate) {
+                const cached = getCachedTranslation(japaneseText, targetLang, srcLang);
+                if (cached) {
+                    appendViewerCaption(cached, japaneseText, timestamp, srcLang, captionId, true, rawJaText, rawEnText);
+                } else {
+                    appendViewerCaption(japaneseText, '', timestamp, srcLang, captionId, true, rawJaText, rawEnText);
+                }
+                return;
+            }
+
+            const translatedText = await translateText(japaneseText, targetLang, srcLang);
+            appendViewerCaption(translatedText, japaneseText, timestamp, srcLang, captionId, isProvisional, rawJaText, rawEnText);
         }
 
 
@@ -15365,6 +15416,14 @@ ${fullText}`;
         const translationCache = new Map();
 
         const MAX_TRANSLATION_CACHE = 500;
+
+        function getCachedTranslation(text, targetLang, sourceLang = 'ja') {
+            if (!text || !text.trim()) return null;
+            const srcLang = (sourceLang || 'ja').trim();
+            if (srcLang === targetLang) return text;
+            const cacheKey = `${srcLang}->${targetLang}:${text.trim()}`;
+            return translationCache.has(cacheKey) ? translationCache.get(cacheKey) : null;
+        }
 
 
 
@@ -15988,57 +16047,22 @@ ${fullText}`;
             return `<span class="inline-flex items-center px-1.5 py-0.5 rounded-md text-[10px] font-semibold border ${badge.badgeClass} shadow-xs ml-1 animate-fadeIn"><i class="fa-solid ${badge.icon} mr-1 text-[9px]"></i>${escapeHtml(badge.label)}</span>`;
         }
         
-        // 聴講者画面: 言語切替時に画面内の既存カードを選択言語へ一括再描画
-        async function rerenderExistingViewerCards(newLang) {
+        // 聴講者画面: 言語切替世代トークン（連続切替時に古い翻訳ループを即時中断）
+        let viewerRenderGeneration = 0;
+
+        // 聴講者画面: 言語切替時に画面内の既存カードを選択言語へ一括再描画（即時反映＋3並列ワーカー＋世代キャンセル対応）
+        async function rerenderExistingViewerCards(newLang, expectedGen = viewerRenderGeneration) {
             if (!viewerCaptionFeed) return;
             const cards = viewerCaptionFeed.querySelectorAll('.caption-card');
             if (cards.length === 0) return;
 
-            const langLabel = (targetLangSelect && targetLangSelect.selectedIndex >= 0 && targetLangSelect.options[targetLangSelect.selectedIndex]) 
-                ? targetLangSelect.options[targetLangSelect.selectedIndex].text 
+            const langLabel = (targetLangSelect && targetLangSelect.selectedIndex >= 0 && targetLangSelect.options[targetLangSelect.selectedIndex])
+                ? targetLangSelect.options[targetLangSelect.selectedIndex].text
                 : '言語';
 
-            for (const card of cards) {
-                const ja = card.dataset.jaText || '';
-                const en = card.dataset.enText || '';
-                let trans = null;
-                if (card.dataset.translations) {
-                    try { trans = JSON.parse(card.dataset.translations); } catch(e){}
-                }
+            const isStale = () => (expectedGen !== viewerRenderGeneration) || (targetLangSelect && targetLangSelect.value !== newLang);
 
-                let main = '';
-                let sub = '';
-
-                if (newLang === 'ja') {
-                    main = ja || en || '';
-                    sub = (en && normalizeCaption(en) !== normalizeCaption(main)) ? en : '';
-                } else if (newLang === 'en') {
-                    main = en || '';
-                    if (!main && ja) {
-                        try { main = await translateText(ja, 'en', 'ja'); } catch(e){ main = ja; }
-                    }
-                    sub = (ja && normalizeCaption(ja) !== normalizeCaption(main)) ? ja : '';
-                } else {
-                    if (trans && trans[newLang]) {
-                        main = trans[newLang];
-                        sub = ja || en || '';
-                    } else if (ja) {
-                        try {
-                            main = await translateText(ja, newLang, 'ja');
-                        } catch(e) {
-                            main = ja;
-                        }
-                        sub = ja;
-                    } else if (en) {
-                        try {
-                            main = await translateText(en, newLang, 'en');
-                        } catch(e) {
-                            main = en;
-                        }
-                        sub = en;
-                    }
-                }
-
+            const applyCardVisual = (card, main, sub, baseEn) => {
                 const jaTextEl = card.querySelector('.caption-ja-text');
                 const enTextEl = card.querySelector('.caption-en-text');
                 const headerGlobeSpan = card.querySelector('.border-b span span');
@@ -16049,7 +16073,7 @@ ${fullText}`;
                 }
 
                 if (refBadgeEl) {
-                    refBadgeEl.innerHTML = getRefBadgeHtml(main, en || sub);
+                    refBadgeEl.innerHTML = getRefBadgeHtml(main, baseEn || sub);
                 }
 
                 if (jaTextEl && main) {
@@ -16072,7 +16096,82 @@ ${fullText}`;
                         enTextEl.classList.add('hidden');
                     }
                 }
+            };
+
+            const pendingJobs = [];
+
+            for (const card of cards) {
+                if (isStale()) return;
+
+                const ja = card.dataset.jaText || '';
+                const en = card.dataset.enText || '';
+                let trans = null;
+                if (card.dataset.translations) {
+                    try { trans = JSON.parse(card.dataset.translations); } catch(e){}
+                }
+
+                if (newLang === 'ja') {
+                    const main = ja || en || '';
+                    const sub = (en && normalizeCaption(en) !== normalizeCaption(main)) ? en : '';
+                    applyCardVisual(card, main, sub, en);
+                } else if (newLang === 'en') {
+                    if (en) {
+                        const sub = (ja && normalizeCaption(ja) !== normalizeCaption(en)) ? ja : '';
+                        applyCardVisual(card, en, sub, en);
+                    } else if (ja) {
+                        const cached = getCachedTranslation(ja, 'en', 'ja');
+                        if (cached) {
+                            applyCardVisual(card, cached, ja, cached);
+                        } else {
+                            pendingJobs.push({ card, srcText: ja, srcLang: 'ja', sub: ja, baseEn: '' });
+                        }
+                    }
+                } else {
+                    if (trans && trans[newLang]) {
+                        applyCardVisual(card, trans[newLang], ja || en || '', en);
+                    } else if (ja) {
+                        const cached = getCachedTranslation(ja, newLang, 'ja');
+                        if (cached) {
+                            applyCardVisual(card, cached, ja, en);
+                        } else {
+                            pendingJobs.push({ card, srcText: ja, srcLang: 'ja', sub: ja, baseEn: en });
+                        }
+                    } else if (en) {
+                        const cached = getCachedTranslation(en, newLang, 'en');
+                        if (cached) {
+                            applyCardVisual(card, cached, en, en);
+                        } else {
+                            pendingJobs.push({ card, srcText: en, srcLang: 'en', sub: en, baseEn: en });
+                        }
+                    }
+                }
             }
+
+            if (pendingJobs.length === 0 || isStale()) return;
+
+            // 新しいカード（画面下部・現在閲覧中の最新側）から優先して3並列ワーカーで翻訳
+            pendingJobs.reverse();
+            const MAX_CONCURRENCY = 3;
+            let cursor = 0;
+
+            const worker = async () => {
+                while (cursor < pendingJobs.length) {
+                    if (isStale()) return;
+                    const job = pendingJobs[cursor++];
+                    if (!job || !job.srcText) continue;
+                    let translated = job.srcText;
+                    try {
+                        translated = await translateText(job.srcText, newLang, job.srcLang);
+                    } catch (e) {
+                        translated = job.srcText;
+                    }
+                    if (isStale()) return;
+                    applyCardVisual(job.card, translated, job.sub, job.baseEn);
+                }
+            };
+
+            const workerCount = Math.min(MAX_CONCURRENCY, pendingJobs.length);
+            await Promise.all(Array.from({ length: workerCount }, () => worker()));
         }
 
         // ==================== Viewer 字幕表示 ====================
