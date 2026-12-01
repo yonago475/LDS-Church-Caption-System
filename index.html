@@ -1396,6 +1396,13 @@
             "与那国ワード": "米子ワード",
             "与那国 ワード": "米子ワード",
             "与那国": "米子",
+            // --- 2026/11/15 聖餐会実機ログ分析に基づく安全プリセット（複合語限定・誤爆防止） ---
+            "ユナコワード": "米子ワード",
+            "ユナコ ワード": "米子ワード",
+            "夜中ワード": "米子ワード",
+            "夜中 ワード": "米子ワード",
+            "オンチー": "天の御父",
+            "競技と聖約": "教義と聖約",
 
             // --- 2026/09/01 手動修正ログ分析に基づく新用語プリセット ---
 
@@ -3402,6 +3409,12 @@
             "だりんえいちおーくす": "ダリン・H・オークス",
             "おーくすだいかんちょう": "オークス大管長",
             "へんりーびーあいりんぐ": "ヘンリー・B・アイリング",
+            "うーくどるふ": "ウークドルフ",
+            "うーくとどるふ": "ウークトドルフ",
+            "ウークドルフ": "ウークドルフ",
+            "ウークトドルフ": "ウークトドルフ",
+            "ウルドルフ": "ウークドルフ",
+            "ウルドルフ会長": "ウークドルフ会長",
             // Phase T: ダリン・H・オークス大管長 & モルモン書・教会用語救出
             "ダリン H を 世代 官庁": "ダリン・H・オークス大管長",
             "ダリンHを世代官庁": "ダリン・H・オークス大管長",
@@ -3487,7 +3500,8 @@
                 "service missionary": "Service Missionary",
                 "service missionaries": "Service Missionaries",
                 "service missionary advisor": "Service Missionary Advisor",
-                "streeting": "Streeting"
+                "streeting": "Streeting",
+                "christoferson": "Christofferson"
             },
             "tl": {
                 "banal na komunyon": "Banal na Hapunan",
@@ -3903,40 +3917,46 @@ const SECTION_HINTS = {
 
 
 
+        const EXTRA_TRANSLATION_LANGS = ['tl', 'zh', 'zh-CN', 'zh-TW', 'es', 'pt', 'ko', 'vi'];
+        const LANG_KEY_PATTERN = '(?:"ja"|"en"|"tl"|"zh"|"zh-CN"|"zh-TW"|"es"|"pt"|"ko"|"vi"|\'ja\'|\'en\'|\'tl\'|\'zh\'|\'zh-CN\'|\'zh-TW\'|\'es\'|\'pt\'|\'ko\'|\'vi\')';
+
         // AIの出力テキストから誤混入したJSON構造タグ（{"sentences": [{"ja": や {"ja": 等）の残骸を完全に削ぎ落とすサニタイザー
         function sanitizeAiExtractedText(text) {
             if (!text || typeof text !== 'string') return text;
             let t = text.trim();
             // 1. 文頭に誤混入した JSON 構造タグの残骸を再帰的・貪欲に除去
-            t = t.replace(/^\{?\s*(?:"sentences"|'sentences')\s*:\s*\[\s*\{?\s*(?:"ja"|"en"|"tl"|'ja'|'en'|'tl')\s*:\s*["':\s]*/i, '');
-            t = t.replace(/^\{?\s*(?:"ja"|"en"|"tl"|'ja'|'en'|'tl')\s*:\s*["':\s]*/i, '');
+            const hadJsonWrapperPrefix = new RegExp(`^\\{?\\s*(?:"sentences"|'sentences')\\s*:|^\\{?\\s*${LANG_KEY_PATTERN}\\s*:`, 'i').test(t);
+            t = t.replace(new RegExp(`^\\{?\\s*(?:"sentences"|'sentences')\\s*:\\s*\\[\\s*\\{?\\s*${LANG_KEY_PATTERN}\\s*:\\s*["':\\s]*`, 'i'), '');
+            t = t.replace(new RegExp(`^\\{?\\s*${LANG_KEY_PATTERN}\\s*:\\s*["':\\s]*`, 'i'), '');
             t = t.replace(/^\{?\s*(?:"sentences"|'sentences')\s*:\s*\[\s*/i, '');
 
-            // 2. 先頭に残ったエスケープ引用符やバックスラッシュ、コロン、カンマを除去（※日本語の括弧「や『は保持）
-            t = t.replace(/^[\s"':,]+/, '');
+            // 2. 先頭に残ったコロン・カンマ・空白、およびJSONラッパー剥がし後の孤立クォートを除去（※日本語の括弧「や『は保持）
+            t = t.replace(/^[\s:,]+/, '');
+            if (hadJsonWrapperPrefix) {
+                t = t.replace(/^[\s"']+/, '');
+            }
 
-            // 3. 末尾に残った JSON 構造タグの残骸（}] や }] や "} など）を除去
-            t = t.replace(/["']?\s*[\],\}]+\s*$/g, '');
-            t = t.replace(/[\s"']+$|^\s+/g, '');
+            // 3. 末尾に残った JSON 構造タグの残骸（}] や ]} など）を除去
+            t = t.replace(/["']?\s*[\],\}]+\s*$/g, '').trim();
+
+            // 4. 外側全体を囲む二重ダブルクォート（""..."" -> "..."）または不対の孤立ダブルクォートを除去
+            if (t.length >= 2 && t.startsWith('"') && t.endsWith('"')) {
+                t = t.slice(1, -1).trim();
+            } else if ((t.match(/"/g) || []).length % 2 === 1) {
+                if (t.endsWith('"')) {
+                    t = t.slice(0, -1).trim();
+                } else if (t.startsWith('"')) {
+                    t = t.slice(1).trim();
+                }
+            }
+
+            // 5. 英語引用の閉じシングルクォート（'I am the light.'）は保持し、JSONラッパー直後の孤立した閉じ ' のみ除去
+            if (hadJsonWrapperPrefix && t.endsWith("'") && !(/(?:^|[\s,(])'[^']*'$/.test(t))) {
+                t = t.slice(0, -1).trim();
+            }
 
             return t.trim();
         }
-
-const EXTRA_TRANSLATION_LANGS = ['tl', 'zh', 'zh-CN', 'zh-TW', 'es', 'pt', 'ko', 'vi'];
-const LANG_KEY_PATTERN = '(?:"ja"|"en"|"tl"|"zh"|"zh-CN"|"zh-TW"|"es"|"pt"|"ko"|"vi"|\'ja\'|\'en\'|\'tl\'|\'zh\'|\'zh-CN\'|\'zh-TW\'|\'es\'|\'pt\'|\'ko\'|\'vi\')';
-
-// AIの出力テキストから誤混入したJSON構造タグ（{"sentences": [{"ja": や {"ja": 等）の残骸を完全に削ぎ落とすサニタイザー
-function sanitizeAiExtractedText(text) {
-    if (!text || typeof text !== 'string') return text;
-    let t = text.trim();
-    t = t.replace(new RegExp(`^\\{?\\s*(?:"sentences"|'sentences')\\s*:\\s*\\[\\s*\\{?\\s*${LANG_KEY_PATTERN}\\s*:\\s*["':\\s]*`, 'i'), '');
-    t = t.replace(new RegExp(`^\\{?\\s*${LANG_KEY_PATTERN}\\s*:\\s*["':\\s]*`, 'i'), '');
-    t = t.replace(/^\{?\s*(?:"sentences"|'sentences')\s*:\s*\[\s*/i, '');
-    t = t.replace(/^[\s"':,]+/, '');
-    t = t.replace(/["']?\s*[\],\}]+\s*$/g, '');
-    t = t.replace(/[\s"']+$|^\s+/g, '');
-    return t.trim();
-}
 
 function normalizeParsedSentenceObj(obj) {
     if (!obj || !obj.ja) return null;
@@ -4426,10 +4446,10 @@ function isIncompletePhrase(text) {
     // 1. 句点・感嘆符・疑問符で終わっている場合は完全文
     if (/[。！？?!]$/.test(trimmed)) return false;
 
-    // 2. 助詞止め・接続助詞・前置きによる明確な未完末尾パターン
-    // （文末が「〜と」「〜を」「〜に」「〜の」「〜で」「〜は」「〜が」等の助詞、または接続助詞で終わっている場合、
-    //   文字数の長さに関係なく100%確実に述語が後ろに続く未完フレーズと判定して次文と結合）
-    const particleEndingRegex = /(?:ですが|ですので|ですと|ですから|ますので|ますから|ますと|まして|ましたら|ませんと|ば|たら|なら|のに|けれど|けど|ながら|つつ|て|で|[はがをもにでとへの]ですね|[はがをもにでとへの]ですけど|[はがをもにでとのへや]|から|まで|より|など|とか|について|に関して|にとって|によって|に向けて|とき|時|こと|ところ|契|思い|思って)$/;
+    // 2. 助詞止め・接続助詞・明確に後続の述語や名詞が続く副詞・接続語・数字止めによる未完末尾パターン
+    // （文末が「〜と」「〜を」「〜に」「〜すぐ」「〜ちょうど」「〜20」等で終わっている場合、
+    //   文字数の長さに関係なく確実に後続が続く未完フレーズと判定して次文とスマートアペンド結合）
+    const particleEndingRegex = /(?:ですが|ですので|ですと|ですから|ますので|ますから|ますと|まして|ましたら|ませんと|ば|たら|なら|のに|けれど|けど|ながら|つつ|て|で|[はがをもにでとへの]ですね|[はがをもにでとへの]ですけど|[はがをもにでとのへや]|から|まで|より|など|とか|について|に関して|にとって|によって|に向けて|とき|時|こと|ところ|契|思い|思って|すぐ|すぐに|ちょうど|とても|すごく|あまり|また|そして|さらに|つまり|やはり|やっぱり|例えば|[0-9０-９]+)$/;
     if (particleEndingRegex.test(trimmed)) {
         return true;
     }
@@ -6788,7 +6808,6 @@ function isIncompletePhrase(text) {
                     // Bug-04修正: 人間がエディタ上でテキストを変更したかどうかは、
                     // 音声認識生テキスト(raw)ではなくエディタ投入時初期テキスト(currentManualInitialText)と比較
                     const isHumanEdited = currentManualInitialText && (normalizeCaption(text) !== normalizeCaption(currentManualInitialText));
-                    const isManuallyEdited = currentManualOriginalRaw && (normalizeCaption(text) !== normalizeCaption(currentManualOriginalRaw));
 
                     // ユーザーが手動編集していなければ、Geminiが生成した公式教会用語英訳・他言語訳をそのまま直通配信
                     const finalEnglishText = isHumanEdited ? null : currentManualEnglishText;
@@ -6815,7 +6834,7 @@ function isIncompletePhrase(text) {
 
                         original: currentManualOriginalRaw,
 
-                        isEdited: isManuallyEdited,
+                        isEdited: !!isHumanEdited,
 
                         englishText: finalEnglishText,
 
@@ -7209,6 +7228,7 @@ function isIncompletePhrase(text) {
                             ? `・再接続イベントなし（初期セッションのまま安定継続稼働）\n\n`
                             : liveReconnectEvents.map(e => {
                                 const reasonDesc = e.reason === 'AMEN' ? 'アーメン検知による計画的再接続' :
+                                                   e.reason === 'PROACTIVE_AGE_REFRESH' ? '8.5〜9分到達による予防的セッション更新' :
                                                    (e.reason === 'SILENCE_KEEPALIVE' ? '沈黙3分経過による予防的キープアライブ' : '突発切断による自動復旧');
                                 return `[${e.time}] 理由: ${e.reason}（${reasonDesc}）\n` +
                                        `  └─ 結果: ${e.success ? `✅ 成功 (${e.latencyMs}ms)` : `❌ 失敗 (${e.errorMsg || '接続エラー'})`}\n`;
@@ -8493,7 +8513,7 @@ function isIncompletePhrase(text) {
 
 ・【一般会員・個人名のひらがな表記ルール】: 中央幹部・総大会の説教者・歴代預言者・聖典の人物（例: ダリン・H・オークス大管長、ラッセル・M・ネルソン大管長、ヘンリー・B・アイリング管長、D・トッド・クリストファーソン長老、ジョセフ・スミス、アルマ、ヒラマン等）を除き、地域のワード・ステークの一般会員、兄弟姉妹、宣教師、ビショップなどの個人名は、無理に珍しい漢字や当て字を推測せず、発音どおり『ひらがな』（またはカタカナ）で表記してください（例: 「かじビショップ」「やなせ兄弟」「たうち兄弟」「こやま姉妹」「らいち長老」「みやもと姉妹」）。これにより、英語などの他言語翻訳でも正確なローマ字音写（Brother Kaji, Brother Yanase, Sister Koyama, Elder Leitch等）が行われ、人名の誤訳を確実に防止できます。
 
-・【大管長・指導者名の維持と現在の大管長】: 現在の教会の第18代大管長は「ダリン・H・オークス大管長（President Dallin H. Oaks）」です。話者が「オークス大管長（ホークス大官庁など）」「ダリン・H・オークス大管長」と述べた場合は必ずオークス大管長として正確に出力してください。また、話者が歴代の大管長や使徒（ラッセル・M・ネルソン大管長、トーマス・S・モンソン大管長、ゴードン・B・ヒンクレー大管長など）に言及した場合、発言された指導者の名前を勝手に別の大管長や使徒の名前にすり替えたり書き換えたりしてはなりません。
+・【大管長・指導者名の維持と現在の大管長】: 現在の教会の第18代大管長は「ダリン・H・オークス大管長（President Dallin H. Oaks）」です。話者が「オークス大管長（ホークス大官庁など）」「ダリン・H・オークス大管長」と述べた場合は必ずオークス大管長として正確に出力してください。また、話者が歴代の大管長・使徒・中央幹部（ラッセル・M・ネルソン大管長、ヘンリー・B・アイリング管長、ディーター・F・ウークドルフ／ウークトドルフ会長、D・トッド・クリストファーソン長老（Elder D. Todd Christofferson）、トーマス・S・モンソン大管長、ゴードン・B・ヒンクレー大管長など）に言及した場合、発言された指導者の名前・カタカナ表記・英語綴りを勝手に別表記（例: ウークドルフ→ウルドルフ、Christofferson→Christoferson）に書き換えてはなりません。
 
 ・【架空の述語・新事実の捏造厳禁】: 「〜と」「〜を」「〜に」「〜の皆さんと」のように助詞や名詞で途切れている入力に対し、話者が発言していない架空の感謝文（例: 『〜心から感謝いたします』『〜共に集えることを感謝します』『〜感謝をお伝えします』等）や、新しい述語・事実（『〜を知っています』『〜を証します』『主の御心があるでしょうか』等）をゼロから勝手に創作して文をでっち上げることを【厳禁】とします。意味が取れない場合は原文の発音のまま留めてください。
 
@@ -8669,7 +8689,7 @@ function isIncompletePhrase(text) {
 
 【厳格な出力ルール】
 
-1. 【文の自然な完結と捏造厳禁（最重要）】: "sentences" の各要素は、話者が口にした言葉に基づき自然に意味が通る1文にしてください。特に、話者が述語を言っていない「〜と」「〜を」「〜皆さんと」のような助詞止めの未完文節に対し、架空の感謝文（例: 『〜心から感謝いたします』等）や述語を勝手に創作して文を完結させることを【厳禁】とします。また、祈りや証の途中で話者がまだ「御名によって」「アーメン」と発話していない段階（例: 「〜お導きください。」「〜祝福してください。」「〜感謝いたします。」のみの入力）では、勝手に結びの句（「イエス・キリストの聖なる御名により、アーメン。」等）を先回りして付け足さないでください。未完の文節は、前後の文に自然に結合・吸収してください。
+1. 【文の自然な完結と捏造厳禁（最重要）】: "sentences" の各要素は、話者が口にした言葉に基づき自然に意味が通る1文にしてください。特に、話者が述語を言っていない「〜と」「〜を」「〜皆さんと」のような助詞止めの未完文節に対し、架空の感謝文（例: 『〜心から感謝いたします』等）や述語を勝手に創作して文を完結させることを【厳禁】とします。また、話者が引用文の途中で開き括弧「『のまま入力が切れた場合は、後続の入力と繋がる可能性が高いため、勝手に閉じ括弧」や「〜と述べました。」を先回り補完して完結させないでください。同様に、祈りや証の途中で話者がまだ「御名によって」「アーメン」と発話していない段階（例: 「〜お導きください。」「〜祝福してください。」「〜感謝いたします。」のみの入力）では、勝手に結びの句（「イエス・キリストの聖なる御名により、アーメン。」等）を先回りして付け足さないでください。未完の文節は、前後の文に自然に結合・吸収してください。
 
 2. 【途切れ文節の吸収・結合】: 息継ぎで分断された短い文節（「そして」「また」「その時に」「私は」等）は、前後の文に自然に結合・吸収して意味の通る格調高い1文にしてください。
 
@@ -9200,7 +9220,7 @@ function isIncompletePhrase(text) {
                     return item.preCorrected;
                 }).join('\n===\n');
 
-                userPrompt += `【今回の発話（校正対象）】\n${batchInput}\n\n※最重要ルール:\n1. 出力の "sentences" 配列には【直前の発話文脈】を含めず、【今回の発話（校正対象）】の文だけを1対1で出力してください（出力配列の要素数は必ず入力と同じ ${items.length} 個にしてください）。\n2. 【英語翻訳の全要素必須】: 出力配列の全要素に必ず "ja"（完全な日本語校正文）と "en"（教会の公式英語用語を用いた格調高い英訳）の両方を100%揃えて出力してください。"en" の省略・空文字・nullは絶対に厳禁です。\n3. 文末が途中で切れないよう、完全な文として美しく完結させてください。`;
+                userPrompt += `【今回の発話（校正対象）】\n${batchInput}\n\n※最重要ルール:\n1. 出力の "sentences" 配列には【直前の発話文脈】を含めず、【今回の発話（校正対象）】のみを出力してください。原則として入力と同じ ${items.length} 個の1対1出力としますが、今回の入力内に未完の断片とその後続文が連続して含まれている場合は、それらを自然な1つの完全な文へ結合して出力しても構いません。\n2. 【英語翻訳の全要素必須】: 出力配列の全要素に必ず "ja"（日本語校正文）と "en"（教会の公式英語用語を用いた格調高い英訳）の両方を100%揃えて出力してください。"en" の省略・空文字・nullは絶対に厳禁です。\n3. 【未完入力の創作厳禁】: 入力が単独またはバッチ末尾で文の途中のまま切れている場合（後続の文が今回の入力に含まれていない場合）は、話者が述べていない架空の述語や事実（例: 「〜に感謝しています」「〜年通いました」「〜恵みを感じました」等）を勝手に創作して完結させてはなりません。発話された語句の範囲のみを自然な表現・英訳に整えて出力してください。`;
 
                 // 賛美歌の発表が含まれている場合、該当曲の日英対照データを動的注入
                 const hymnHint = getDynamicHymnHint(batchInput);
@@ -9306,9 +9326,6 @@ function isIncompletePhrase(text) {
                             });
                         }
 
-                        clearTimeout(modelTimeoutId);
-                        overallController.signal.removeEventListener('abort', abortForwarder);
-
                         if (response.ok) {
                             const resJson = await response.json();
                             const rawCandidate = (resJson && resJson.candidates && resJson.candidates[0]) ? resJson.candidates[0] : null;
@@ -9363,9 +9380,6 @@ function isIncompletePhrase(text) {
                             }
                         }
                     } catch (fetchErr) {
-                        clearTimeout(modelTimeoutId);
-                        overallController.signal.removeEventListener('abort', abortForwarder);
-
                         if (overallController.signal.aborted) {
                             throw new Error(`通信全体タイムアウト (${overallTimeoutMs / 1000}秒)`);
                         }
@@ -9377,6 +9391,10 @@ function isIncompletePhrase(text) {
 
                         lastDetailError = `[${modelName}] ${fetchErr.message}`;
                         attemptHistory.push(`${modelName}: ${fetchErr.message}`);
+                    } finally {
+                        // ステップ3.44: response.json()/text() の本文読み込み完了まで確実に個別モデルタイムアウトを維持してから解除
+                        clearTimeout(modelTimeoutId);
+                        overallController.signal.removeEventListener('abort', abortForwarder);
                     }
 
                     if (modelSuccess) break;
@@ -9552,7 +9570,9 @@ function isIncompletePhrase(text) {
 
                                 const jaText = fixScriptureReferences(sanitizeAiExtractedText((aiItem.ja || '').trim()));
 
-                                const enText = aiItem.en ? sanitizeAiExtractedText(aiItem.en.trim()) : null;
+                                const enText = aiItem.en
+                                    ? sanitizeAiExtractedText(aiItem.en.trim()).replace(/\bChristoferson\b/g, 'Christofferson')
+                                    : null;
 
                                 let trans = aiItem.translations || null;
                                 if (trans && typeof trans === 'object') {
@@ -13162,12 +13182,22 @@ ${fullText}`;
 
                 const trimmedRaw = rawChunk.trim();
 
-                // 【極小ノイズ・言い淀み単体配信ガード】
-                // 「す」「あむ」「えっと」「はい」等の3文字以下の単体極小フレーズは、直後に続く発話と自動連結されるよう
-                // バッファの末尾アイテムがあればその場連結し、なければ単独カード発行を抑制して未完保留する
-                const isTinyNoise = trimmedRaw.length <= 3 && !/[。！？.!?]/.test(trimmedRaw);
-                if (isTinyNoise && batchBuffer.length === 0) {
-                    console.log(`[Host] 🔇 極小ノイズ/言い淀み（${trimmedRaw}）を保留（単独配信を抑制）`);
+                // 【極小ノイズ・語尾切れ端の単独配信ガード（未完バッファ連結を阻害しない安全設計）】
+                // 「す」「あむ」「えっと」等の短片に加え、単独で降ってきた句点付き語尾残骸（「した。」「ます。」「である。」等）を遮断する
+                // ※直前バッファに未完文がある場合はスマートアペンド連結を優先し、独立応答になり得る「あります」「います」等は一律破棄しない
+                const strippedContent = trimmedRaw.replace(/[。！？、，,.!?\s「」『』()（）"']/g, '');
+                const isMeaningfulShortReply = /^(はい|ええ|うん|いいえ|アーメン|あーめん|感謝|ありがとう|ようこそ|では|amen|yes|no|thanks?|thankyou)$/i.test(strippedContent);
+                const isPureTrailingFragment = /^(である|であり|でした|ました|ていました|ています|ます|です|した|いて)$/.test(strippedContent);
+                const hasIncompletePendingLast = batchBuffer.length > 0 && (
+                    isIncompletePhrase(batchBuffer[batchBuffer.length - 1].rawChunk) ||
+                    /[、，,]$/.test((batchBuffer[batchBuffer.length - 1].rawChunk || '').trim())
+                );
+                const isTinyNoise = strippedContent.length === 0 ||
+                    (strippedContent.length <= 2 && !isMeaningfulShortReply) ||
+                    isPureTrailingFragment ||
+                    (trimmedRaw.length <= 3 && !/[。！？.!?]/.test(trimmedRaw));
+                if (isTinyNoise && (strippedContent.length === 0 || !hasIncompletePendingLast)) {
+                    console.log(`[Host] 🔇 極小ノイズ/語尾断片（${trimmedRaw}）を保留（単独配信を抑制）`);
                     return;
                 }
 
@@ -13192,6 +13222,21 @@ ${fullText}`;
                 const isShortPhrase = normChunk.length <= 5 ||
                     /^(アーメン|あーめん|amen|おはようございます|ありがとうございます|感謝いたします|感謝します|証します)/.test(normChunk);
                 const windowMs = isShortPhrase ? 4000 : 300000; // 短文・定型句は4秒、通常文は同一話者区間（5分間）
+
+                // 15秒以内の直前文末尾エコー（「〜できると思います。」直後の「きると思います。」等）を自動・手動問わず抑制
+                const isStandaloneFormula = /^(アーメン|あーめん|amen|ありがとうございます|感謝いたします|感謝します|お祈りします|証します|イエスキリストの御名によりアーメン)$/.test(normChunk);
+                if (!isStandaloneFormula && normChunk.length >= 3 && normChunk.length <= 12 && recentBatchInputHistory.length > 0) {
+                    const recentTailCheck = recentBatchInputHistory.slice(-3);
+                    const isTailEcho = recentTailCheck.some(h =>
+                        (now - h.time <= 15000) &&
+                        h.norm.length >= normChunk.length + 4 &&
+                        h.norm.endsWith(normChunk)
+                    );
+                    if (isTailEcho) {
+                        console.log(`[重複ガード] 直前文の末尾残余断片を抑制: "${normChunk}"`);
+                        return;
+                    }
+                }
 
                 // 重複投入ガードのクリーンアップ（最大5分、最大150件）
                 while (recentBatchInputHistory.length > 0 && (now - recentBatchInputHistory[0].time > 300000 || recentBatchInputHistory.length > 150)) {
@@ -15636,6 +15681,26 @@ ${fullText}`;
 
 
 
+        // ステップ3.44: 外部機械翻訳（MyMemory等）の異常応答（XLIFF/XMLタグ混入・警告文・記号のみ訳）を検出
+        function isInvalidExternalTranslation(candidate, sourceText) {
+            if (!candidate || typeof candidate !== 'string') return true;
+            const trimmed = candidate.trim();
+            if (!trimmed) return true;
+            if (/MYMEMORY WARNING/i.test(trimmed)) return true;
+            // 元テキストに "<" が含まれないのに XLIFF/XML/HTML タグ（<bpt...>, <ept...>, <ph...>, <g...>等）が混入した場合は不正扱い
+            const srcHasAngle = typeof sourceText === 'string' && sourceText.includes('<');
+            if (!srcHasAngle && (/<\/?(?:bpt|ept|ph|it|g|x|bx|ex|mrk|sub|span|div|br|p)\b[^>]*>/i.test(trimmed) || /<[a-zA-Z/][^>]*>/.test(trimmed))) {
+                return true;
+            }
+            // 元テキストに実質文字があるのに記号のみ（"." 等）しか返らなかった場合は異常訳とみなす
+            const srcCore = (typeof sourceText === 'string') ? sourceText.replace(/[\s。！？、，,.!?\-'"()（）「」『』]+/g, '') : '';
+            const candCore = trimmed.replace(/[\s。！？、，,.!?\-'"()（）「」『』]+/g, '');
+            if (srcCore.length > 0 && candCore.length === 0) {
+                return true;
+            }
+            return false;
+        }
+
         async function translateText(text, targetLang, sourceLang = 'ja') {
 
             if (!text || !text.trim()) return text;
@@ -15659,19 +15724,13 @@ ${fullText}`;
 
 
 
+            const controller1 = new AbortController();
+            const timer1 = setTimeout(() => controller1.abort(), TRANSLATE_TIMEOUT_MS);
             try {
-
-                const controller1 = new AbortController();
-
-                const timer1 = setTimeout(() => controller1.abort(), TRANSLATE_TIMEOUT_MS);
-
-
 
                 const myMemoryUrl = `https://api.mymemory.translated.net/get?q=${encodeURIComponent(text)}&langpair=${encodeURIComponent(srcLang)}|${encodeURIComponent(targetLang)}&de=lds.church.caption@example.com`;
 
                 const res = await fetch(myMemoryUrl, { signal: controller1.signal });
-
-                clearTimeout(timer1);
 
                 if (!res.ok) {
                     throw new Error(`MyMemory HTTP ${res.status}`);
@@ -15683,8 +15742,8 @@ ${fullText}`;
                     ? String(data.responseData.translatedText)
                     : '';
 
-                // HTTP・responseStatus 200 かつ警告文でない場合のみキャッシュ＆返却（キャッシュ汚染完全防止）
-                if (statusNum === 200 && candidateText && !/MYMEMORY WARNING/i.test(candidateText)) {
+                // HTTP・responseStatus 200 かつ警告文・XLIFFタグ汚染・記号のみ異常訳でない場合のみキャッシュ＆返却
+                if (statusNum === 200 && !isInvalidExternalTranslation(candidateText, text)) {
 
                     rawTranslation = candidateText;
 
@@ -15702,6 +15761,8 @@ ${fullText}`;
 
                     return finalResult;
 
+                } else if (statusNum === 200 && candidateText) {
+                    console.warn('[translateText] MyMemoryの異常応答（XLIFFタグ混入/記号のみ等）を棄却しフォールバックします:', candidateText.slice(0, 80));
                 }
 
             } catch (err) {
@@ -15716,23 +15777,19 @@ ${fullText}`;
 
                 }
 
+            } finally {
+                clearTimeout(timer1);
             }
 
 
 
+            const controller2 = new AbortController();
+            const timer2 = setTimeout(() => controller2.abort(), TRANSLATE_TIMEOUT_MS);
             try {
-
-                const controller2 = new AbortController();
-
-                const timer2 = setTimeout(() => controller2.abort(), TRANSLATE_TIMEOUT_MS);
-
-
 
                 const fallbackUrl = `https://translate.googleapis.com/translate_a/single?client=gtx&sl=${encodeURIComponent(srcLang)}&tl=${encodeURIComponent(targetLang)}&dt=t&q=${encodeURIComponent(text)}`;
 
                 const res = await fetch(fallbackUrl, { signal: controller2.signal });
-
-                clearTimeout(timer2);
 
                 if (!res.ok) {
                     throw new Error(`Google Translate proxy HTTP ${res.status}`);
@@ -15744,7 +15801,7 @@ ${fullText}`;
 
                     rawTranslation = data[0].map(item => (item && item[0]) ? item[0] : '').join('');
 
-                    if (rawTranslation) {
+                    if (!isInvalidExternalTranslation(rawTranslation, text)) {
                         const finalResult = applyTargetGlossary(rawTranslation, targetLang);
 
                         translationCache.set(cacheKey, finalResult);
@@ -15774,6 +15831,8 @@ ${fullText}`;
 
                 }
 
+            } finally {
+                clearTimeout(timer2);
             }
 
 
