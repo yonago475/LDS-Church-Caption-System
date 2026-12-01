@@ -44,6 +44,28 @@
             scroll-behavior: auto !important;
         }
 
+        /* ステップ3.48: 完成字幕カードおよび活動バーの滑らかなフェードイン演出 */
+        @keyframes captionCardFadeIn {
+            from {
+                opacity: 0;
+                transform: translateY(4px);
+            }
+            to {
+                opacity: 1;
+                transform: translateY(0);
+            }
+        }
+
+        .animate-fadeIn {
+            animation: captionCardFadeIn 0.22s ease-out both;
+        }
+
+        @media (prefers-reduced-motion: reduce) {
+            .animate-fadeIn {
+                animation: none !important;
+            }
+        }
+
         /* スマホViewerモード時：画面全体を端末の可視領域に絶対吸着固定し、見切れ・ハミ出しを100%防止 */
         html.viewer-mode-active,
         body.viewer-mode-active {
@@ -4433,6 +4455,85 @@ function fixScriptureReferences(text) {
 
 
 
+// ステップ3.46（翻訳洗練化計画 Step 2）: 単体相槌・フィラー抑制 ＆ 仮字幕クリーンアップ
+const SPOKEN_MEANINGFUL_SHORT_REPLY_REGEX = /^(?:はい|いいえ|アーメン|あーめん|感謝|ありがとう|ありがとうございました|ありがとうございます|ようこそ|こんにちは|こんばんは|おはようございます|お願いします|よろしくお願いします|そうですね|そうですよね|そう思います|わかります|分かります|amen|yes|no|thanks?|thankyou)$/i;
+const SPOKEN_FILLER_ONLY_PATTERN = /^(?:(?:えっと|えーと|えーっと|えー|ええと|あのー|あの|あー|あ|そのー|その|まー|まあ|ま|うーん|うん|ええ|ねえ|ねー|ね|さあ|ちょっと|なんか|なんていうか|そのなんか|そして|それで|で|でも|ただ|あと|いや|ほら|おー|おお)(?:[、，,\s。．.!！？?…]*))+$/u;
+const SPOKEN_LEADING_FILLER_REGEX = /^(?:(?:えっと|えーと|えーっと|えー|ええと|あのー|あの|あー|あ|まー|まあ|ま|うーん|うん|ねえ|ねー)(?:[、，,\s]+))+/u;
+const SPOKEN_TRAILING_PUNCT_FILLER_REGEX = /(?:[、，,\s]+(?:えっと|えーと|えーっと|えー|ええと|あのー|あの|あー|あ|え)(?:[。．.…]*))+$/u;
+const SPOKEN_TRAILING_PARTICLE_FILLER_REGEX = /(?<=[のにでをはがも])(?:えっと|えーと|えーっと|あのー|あの)(?:[。．.…]*)$/u;
+
+function cleanJapaneseSpokenFillers(text) {
+    if (!text || typeof text !== 'string') return '';
+    let t = text.trim();
+    if (!t) return '';
+    t = t.replace(SPOKEN_LEADING_FILLER_REGEX, '').trim();
+    t = t.replace(SPOKEN_TRAILING_PUNCT_FILLER_REGEX, '').trim();
+    t = t.replace(SPOKEN_TRAILING_PARTICLE_FILLER_REGEX, '').trim();
+    t = t.replace(/^[、，,\s]+/, '').trim();
+    return t;
+}
+
+function isFillerOnlyJapanese(text) {
+    if (!text || typeof text !== 'string') return false;
+    const trimmed = text.trim();
+    if (!trimmed) return true;
+    const cleaned = cleanJapaneseSpokenFillers(trimmed);
+    const cleanedCore = cleaned.replace(/[。！？、，,.!?\s「」『』()（）"'…]+/g, '');
+    if (cleanedCore && SPOKEN_MEANINGFUL_SHORT_REPLY_REGEX.test(cleanedCore)) {
+        return false;
+    }
+    const rawCore = trimmed.replace(/[。！？、，,.!?\s「」『』()（）"'…]+/g, '');
+    if (!rawCore) return true;
+    if (SPOKEN_MEANINGFUL_SHORT_REPLY_REGEX.test(rawCore)) {
+        return false;
+    }
+    if (!cleanedCore) return true;
+    return SPOKEN_FILLER_ONLY_PATTERN.test(trimmed) || SPOKEN_FILLER_ONLY_PATTERN.test(cleaned);
+}
+
+// ステップ3.47（翻訳洗練化計画 Step 3）: 礼拝定型句 0ms ローカル公式訳マップ ＆ 15 RPM 連動スマート短文ルーティング
+const LOCAL_SHORT_PHRASE_TRANSLATIONS = {
+    'アーメン': { en: 'Amen.', tl: 'Amen.', 'zh-CN': '阿门。', 'zh-TW': '阿們。', pt: 'Amém.', es: 'Amén.', ko: '아멘.' },
+    'あーめん': { en: 'Amen.', tl: 'Amen.', 'zh-CN': '阿门。', 'zh-TW': '阿們。', pt: 'Amém.', es: 'Amén.', ko: '아멘.' },
+    'はい': { en: 'Yes.', tl: 'Opo.', 'zh-CN': '是的。', 'zh-TW': '是的。', pt: 'Sim.', es: 'Sí.', ko: '네.' },
+    'いいえ': { en: 'No.', tl: 'Hindi po.', 'zh-CN': '不是。', 'zh-TW': '不是。', pt: 'Não.', es: 'No.', ko: '아니요.' },
+    'こんにちは': { en: 'Hello.', tl: 'Magandang araw po.', 'zh-CN': '大家好。', 'zh-TW': '大家好。', pt: 'Olá.', es: 'Hola.', ko: '안녕하세요.' },
+    'おはようございます': { en: 'Good morning.', tl: 'Magandang umaga po.', 'zh-CN': '大家早上好。', 'zh-TW': '大家早安。', pt: 'Bom dia.', es: 'Buenos días.', ko: '안녕하세요.' },
+    'こんばんは': { en: 'Good evening.', tl: 'Magandang gabi po.', 'zh-CN': '大家晚上好。', 'zh-TW': '大家晚安。', pt: 'Boa noite.', es: 'Buenas noches.', ko: '안녕하세요.' },
+    'ありがとうございます': { en: 'Thank you very much.', tl: 'Maraming salamat po.', 'zh-CN': '非常感谢。', 'zh-TW': '非常感謝。', pt: 'Muito obrigado.', es: 'Muchas gracias.', ko: '감사합니다.' },
+    'ありがとうございました': { en: 'Thank you very much.', tl: 'Maraming salamat po.', 'zh-CN': '非常感谢。', 'zh-TW': '非常感謝。', pt: 'Muito obrigado.', es: 'Muchas gracias.', ko: '감사했습니다.' },
+    '感謝します': { en: 'I am grateful.', tl: 'Nagpapasalamat po ako.', 'zh-CN': '我心怀感激。', 'zh-TW': '我心懷感激。', pt: 'Sou grato.', es: 'Estoy agradecido.', ko: '감사드립니다.' },
+    '感謝いたします': { en: 'I am grateful.', tl: 'Nagpapasalamat po ako.', 'zh-CN': '非常感谢。', 'zh-TW': '非常感謝。', pt: 'Agradeço sinceramente.', es: 'Estoy muy agradecido.', ko: '감사드립니다.' },
+    'お願いします': { en: 'Please.', tl: 'Pakiusap po.', 'zh-CN': '拜托了。', 'zh-TW': '拜託了。', pt: 'Por favor.', es: 'Por favor.', ko: '부탁드립니다.' },
+    'よろしくお願いします': { en: 'Thank you very much.', tl: 'Maraming salamat po.', 'zh-CN': '请多关照。', 'zh-TW': '請多關照。', pt: 'Conto com vocês.', es: 'Muchas gracias de antemano.', ko: '잘 부탁드립니다.' },
+    'よろしくお願いいたします': { en: 'Thank you very much.', tl: 'Maraming salamat po.', 'zh-CN': '请多关照。', 'zh-TW': '請多關照。', pt: 'Agradeço antecipadamente.', es: 'Muchas gracias de antemano.', ko: '잘 부탁드립니다.' },
+    '繰り返します': { en: 'I will repeat that.', tl: 'Uulitin ko po.', 'zh-CN': '我再重复一遍。', 'zh-TW': '我再重複一遍。', pt: 'Vou repetir.', es: 'Lo repetiré.', ko: '다시 말씀드리겠습니다.' },
+    'そうですね': { en: 'That is right.', tl: 'Tama po iyan.', 'zh-CN': '是的。', 'zh-TW': '是的。', pt: 'Isso mesmo.', es: 'Así es.', ko: '그렇습니다.' },
+    'そうですよね': { en: 'That is indeed true.', tl: 'Tama po talaga.', 'zh-CN': '确实如此。', 'zh-TW': '確實如此。', pt: 'É verdade mesmo.', es: 'Así es, en verdad.', ko: '정말 그렇습니다.' },
+    'ようこそ': { en: 'Welcome.', tl: 'Maligayang pagdating.', 'zh-CN': '欢迎。', 'zh-TW': '歡迎。', pt: 'Bem-vindos.', es: 'Bienvenidos.', ko: '환영합니다.' }
+};
+
+function lookupLocalShortPhraseTranslation(text, activeExtraLangs = []) {
+    if (!text || typeof text !== 'string') return null;
+    const key = text.replace(/[。！？、，,.!?\s「」『』()（）"'…]+/g, '').trim();
+    if (!key || !LOCAL_SHORT_PHRASE_TRANSLATIONS[key]) return null;
+    const entry = LOCAL_SHORT_PHRASE_TRANSLATIONS[key];
+    let translations = null;
+    if (Array.isArray(activeExtraLangs) && activeExtraLangs.length > 0) {
+        translations = {};
+        activeExtraLangs.forEach(lang => {
+            if (entry[lang]) translations[lang] = entry[lang];
+        });
+        if (Object.keys(translations).length === 0) translations = null;
+    }
+    return { en: entry.en, translations };
+}
+
+function shouldRouteShortBatchToGemini({ activeRpmCount, isIn429Cooldown = false, maxRelaxedRpm = 9 } = {}) {
+    if (isIn429Cooldown) return false;
+    return Number(activeRpmCount || 0) <= maxRelaxedRpm;
+}
+
 /**
  * テキストが文の途中で息継ぎされた「未完フレーズ」であるかを判定します。
  * 句点や終止形がなく、短く途切れた文節を判定し、次文と結合してAIに渡すことで
@@ -6305,6 +6406,11 @@ function isIncompletePhrase(text) {
                 // 既存カードの本文・訳文を選択言語へ即座に一括再描画（世代管理付き）
                 const renderGen = ++viewerRenderGeneration;
                 rerenderExistingViewerCards(newLang, renderGen);
+
+                // ステップ3.48: 話者と同じ言語（例: 日本語）へ切り替えた場合、保留中だった仮字幕があれば即座にカード化して表示
+                if (typeof flushPendingProvisionalsForMatchingLang === 'function') {
+                    flushPendingProvisionalsForMatchingLang(newLang);
+                }
 
                 // ホストへ言語選択変更を通知（オンデマンド他言語翻訳を自動起動）
                 if (hostConnection && hostConnection.open) {
@@ -8707,6 +8813,10 @@ function isIncompletePhrase(text) {
 
 8. 英語の教会用語: 聖餐=Sacrament, 贖罪=Atonement, 証=testimony, バプテスマ=baptism, 天の御父=Heavenly Father, 御名=name, 聖典=scriptures, 安息日=Sabbath day, 神殿=temple, 伝道=missionary work, 改宗=conversion, 聖約=covenant, 教義=doctrine, 総大会=general conference, 大管長=President, 監督=bishop, 定員会=quorum, ステーク=stake, ワード=ward, 扶助協会=Relief Society, 初等協会=Primary, セミナリー=seminary, 柔和=meekness, 贖い=redemption, 昇栄=exaltation, 御霊=the Spirit, 聖霊=the Holy Ghost, モルモン書=the Book of Mormon, 教義と聖約=the Doctrine and Covenants, 高価な真珠=the Pearl of Great Price, 知恵の言葉=the Word of Wisdom, 救いの計画=the plan of salvation, 鉄の棒=the iron rod, 命の木=the tree of life, リアホナ=the Liahona, ゲツセマネ=Gethsemane, 主=the Lord, キリスト=Christ, 宣教師=missionary/missionaries, 奉仕宣教師=service missionary/service missionaries, 奉仕宣教師アドバイザー=service missionary advisor, 路上伝道/ストリーティング=streeting, 戸別訪問/ハウス・ツー・ハウス=house-to-house tracting, 信仰箇条=the Articles of Faith, 什分の一=tithing, 什分の一の律法=the law of tithing, 什分の一献金=tithing/tithes, 日の栄え=celestial, 日の栄えの王国=the celestial kingdom, 日の栄えの考え方=a celestial mindset, 月の栄え=terrestrial, 星の栄え=telestial, 純潔の律法=the law of chastity, 支持/支持する=sustain, 解任/解任された=release / has been released, 召された=has been called, 手を挙げてその意を表す=manifest by the uplifted hand (signify by the uplifted hand), 反対の方=those opposed, ビジネス(教会の務め)=ward business / church business, 提議=proposal / propose, 感謝の意を表す=express appreciation
 
+9. 【省略主語・代名詞（I / he / she / they / we）の一貫性ロック】: 日本語では主語や目的語が頻繁に省略されるため、英語訳の代名詞（I / me / he / him / she / her / they / we）を決める際は必ず【直前の発話文脈】の登場人物と [EN: ...] の代名詞を確認し、人物の性別・単複・一人称／三人称を取り違えないこと（例: 直前まで姉妹の体験を語っている流れでの「肩を叩いて声をかけてくださいました」は me ではなく her、「思ったそうです」は he ではなく she に統一する）。
+
+10. 【言い淀み・自己言い直しの洗練（礼拝字幕スタイル）】: 話者が言い淀んだり直後に言い直した箇所（例: 「神殿の道を、あ、聖約の道を進む」→「聖約の道を進む」、「どのに行きたいと、どの神殿に行きたい」→「どの神殿に行きたい」）は、言い間違い側を削ぎ落として訂正後の本旨だけを残し、冗長なフィラー（「えっと」「あの」「まあ」「なんか」「〜っていうテーマなんですけど」）も礼拝字幕として読みやすく自然な日本語・英訳へ整えること（ただし話者が述べた事実・修飾・並列表現は省略しない）。
+
 
 
 出力JSON形式（必ずsentences配列形式で返す。入力が1文でも配列にする）:
@@ -8722,7 +8832,7 @@ function isIncompletePhrase(text) {
    - Sacrament=聖餐, Atonement=贖罪, Testimony=証, Baptism=バプテスマ, Heavenly Father=天の御父, The Book of Mormon=モルモン書, Doctrine and Covenants=教義と聖約, Pearl of Great Price=高価な真珠, General Conference=総大会, Relief Society=扶助協会, Primary=初等協会, Quorum=定員会, Stake=ステーク, Ward=ワード, Bishop=監督, Sustaining/Release=支持・解任（ビジネス用語）, Manifest by the uplifted hand=手を挙げてその意を表す。
 2. 祈りと証の扱い: 話者がまだ結びの句（In the name of Jesus Christ, Amen. / Sa pangalan ni Jesucristo, Amen. 等）を述べていない途中で、勝手に結びの句や祝福の言葉を先回りして付け足さないこと（捏造厳禁）。
 3. 聖餐の祈りの厳格な適用: 原文に明らかに聖餐のパン・水の祝福（bless and sanctify this bread / water 等）が含まれる場合のみ教義と聖約20章の公式表現を適用し、通常スピーチやビジネス発言には絶対に適用しないこと。
-4. 途切れ文節は文脈に合わせて自然な1文へ統合し、話者が述べた固有名詞・並列要素・修飾語は省略・要約しないこと。
+4. 途切れ文節は文脈に合わせて自然な1文へ統合し、話者の言い淀み・自己言い直しは訂正後の本旨に整理しつつ、固有名詞・並列要素・修飾語は省略・要約しないこと。また、直前文脈の登場人物と代名詞（I/he/she/they）の一貫性を保つこと。
 5. 出力ルール: JSON形式のみで出力し、余計な解説・マークダウンは不要。"sentences" 配列内のすべての要素に "ja" と "en" の両方を必ず出力し、文字列内の英語引用符はシングルクォート（'）を用いること。
 
 出力JSON形式:
@@ -8748,9 +8858,40 @@ function isIncompletePhrase(text) {
 
 
 
-        // 直近の確定発話履歴（最大3件）を保持するコンテキストウィンドウ
-
+        // 直近の確定発話履歴（最大5件・日英ペア）を保持するコンテキストウィンドウ（ステップ3.45）
+        const MAX_RECENT_CONTEXT_ITEMS = 5;
         let recentContextHistory = [];
+
+        function pushRecentContextEntry(jaText, enText = null) {
+            const ja = (jaText && typeof jaText === 'string') ? jaText.trim() : '';
+            if (!ja) return;
+            const en = (enText && typeof enText === 'string' && enText.trim()) ? enText.trim() : null;
+            recentContextHistory.push({ ja, en });
+            while (recentContextHistory.length > MAX_RECENT_CONTEXT_ITEMS) {
+                recentContextHistory.shift();
+            }
+        }
+
+        function formatRecentContextForPrompt(entries, limit = MAX_RECENT_CONTEXT_ITEMS) {
+            if (!Array.isArray(entries) || entries.length === 0) return '';
+            const lines = [];
+            entries.slice(-limit).forEach(entry => {
+                if (!entry) return;
+                if (typeof entry === 'string') {
+                    const t = entry.trim();
+                    if (t) lines.push(`- ${t}`);
+                } else if (typeof entry === 'object' && entry.ja && String(entry.ja).trim()) {
+                    const ja = String(entry.ja).trim();
+                    const en = (entry.en && String(entry.en).trim()) ? String(entry.en).trim() : '';
+                    lines.push(en ? `- ${ja} [EN: ${en}]` : `- ${ja}`);
+                }
+            });
+            return lines.join('\n');
+        }
+
+        function clearRecentContextHistory() {
+            recentContextHistory.length = 0;
+        }
 
 
 
@@ -8926,9 +9067,7 @@ function isIncompletePhrase(text) {
 
                     if (!isTest) {
 
-                        recentContextHistory.push(item.preCorrected);
-
-                        if (recentContextHistory.length > 3) recentContextHistory.shift();
+                        pushRecentContextEntry(item.preCorrected, null);
 
                         aiStats.dictFallbacks++;
 
@@ -8948,36 +9087,82 @@ function isIncompletePhrase(text) {
 
 
 
-            // 全アイテムが短文（日本語<8文字、英字/タガログ語<12文字）のみの場合はスキップ
-            // ※ただし祈り・儀式の神聖な固有語彙（「聖めてください」等）を含む短文は誤訳（"Sanctify me."等）防止のためAI文脈補正を通す
+            // ステップ3.47（翻訳洗練化計画 Step 3）: 15 RPM 連動「スマート短文ルーティング」＆ 礼拝定型句 0ms マップ
+            // ① 全アイテムが礼拝定型句マップに完全一致する場合は API・RPM 消費 0 で 0ms 即時確定
+            // ② それ以外の短文（日本語<8文字、英語/タガログ語<12文字）のみでも、RPM窓に余裕（<=9/15 かつ非429冷却中）があれば Gemini の文脈翻訳へ通す
+            // ③ RPM混雑時のみ従来通り無料枠保護のためスキップ（定型句ヒット項目は0msマップ訳を適用）
             const inputLang = currentInputLanguage || 'ja';
             const minLen = (inputLang === 'en' || inputLang === 'tl') ? 12 : 8;
             const sacredShortTermRegex = /(聖めて|清めて|祝福し|御名|贖罪|聖餐|按手|御霊|聖霊)/;
+            const activeExtraForShort = (isTest || typeof getActiveViewerLanguages !== 'function') ? [] : getActiveViewerLanguages();
+            const localShortHits = (inputLang === 'ja' && typeof lookupLocalShortPhraseTranslation === 'function')
+                ? items.map(item => lookupLocalShortPhraseTranslation(item.preCorrected, activeExtraForShort))
+                : items.map(() => null);
+
+            if (!isTest && localShortHits.every(hit => !!hit)) {
+                const instantSentences = items.map((item, idx) => {
+                    const hit = localShortHits[idx];
+                    pushRecentContextEntry(item.preCorrected, hit.en);
+                    detectSectionSync(item.preCorrected);
+                    return {
+                        ja: item.preCorrected,
+                        en: hit.en,
+                        translations: hit.translations,
+                        isAiSuccess: true,
+                        status: '定型句ローカル即時訳 (0ms)',
+                        model: 'local-phrase-map',
+                        latency: 0,
+                        preCorrected: item.preCorrected,
+                        dictChanged: item.dictChanged,
+                        rawChunk: item.rawChunk
+                    };
+                });
+                updateAiStatsDisplay();
+                return { sentences: instantSentences };
+            }
+
             const longItems = items.filter(item => {
                 const clean = item.preCorrected.replace(/[\s\u3000、。！？.,!?]+/g, '');
                 return clean.length >= minLen || sacredShortTermRegex.test(clean);
             });
 
             if (longItems.length === 0 && !isTest) {
+                const nowForRpm = Date.now();
+                while (geminiCallTimestampsWindow.length > 0 && (nowForRpm - geminiCallTimestampsWindow[0]) > 60000) {
+                    geminiCallTimestampsWindow.shift();
+                }
+                const allowContextRoute = (typeof shouldRouteShortBatchToGemini === 'function')
+                    ? shouldRouteShortBatchToGemini({
+                        activeRpmCount: geminiCallTimestampsWindow.length,
+                        isIn429Cooldown: nowForRpm < last429CooldownUntil,
+                        maxRelaxedRpm: 9
+                    })
+                    : false;
 
-                const skipSentences = items.map(item => {
+                if (!allowContextRoute) {
+                    const skipSentences = items.map((item, idx) => {
+                        const hit = localShortHits[idx];
+                        pushRecentContextEntry(item.preCorrected, hit ? hit.en : null);
+                        aiStats.dictFallbacks++;
+                        detectSectionSync(item.preCorrected);
+                        return {
+                            ja: item.preCorrected,
+                            en: hit ? hit.en : null,
+                            translations: hit ? hit.translations : null,
+                            isAiSuccess: !!hit,
+                            status: hit ? '定型句ローカル即時訳 (0ms)' : 'スキップ（短文・RPM混雑保護）',
+                            model: hit ? 'local-phrase-map' : '-',
+                            latency: 0,
+                            preCorrected: item.preCorrected,
+                            dictChanged: item.dictChanged,
+                            rawChunk: item.rawChunk
+                        };
+                    });
 
-                    recentContextHistory.push(item.preCorrected);
+                    updateAiStatsDisplay();
 
-                    if (recentContextHistory.length > 3) recentContextHistory.shift();
-
-                    aiStats.dictFallbacks++;
-
-                    detectSectionSync(item.preCorrected);
-
-                    return { ja: item.preCorrected, en: null, isAiSuccess: false, status: 'スキップ（全文短文<8文字）', model: '-', latency: 0, preCorrected: item.preCorrected, dictChanged: item.dictChanged, rawChunk: item.rawChunk };
-
-                });
-
-                updateAiStatsDisplay();
-
-                return { sentences: skipSentences };
-
+                    return { sentences: skipSentences };
+                }
             }
 
 
@@ -8998,9 +9183,7 @@ function isIncompletePhrase(text) {
 
                         aiStats.rateLimitedCount = (aiStats.rateLimitedCount || 0) + 1;
 
-                        recentContextHistory.push(item.preCorrected);
-
-                        if (recentContextHistory.length > 3) recentContextHistory.shift();
+                        pushRecentContextEntry(item.preCorrected, null);
 
                         detectSectionSync(item.preCorrected);
 
@@ -9052,8 +9235,7 @@ function isIncompletePhrase(text) {
                     const rateLimitSentences = items.map(item => {
                         aiStats.dictFallbacks++;
                         aiStats.rateLimitedCount = (aiStats.rateLimitedCount || 0) + 1;
-                        recentContextHistory.push(item.preCorrected);
-                        if (recentContextHistory.length > 3) recentContextHistory.shift();
+                        pushRecentContextEntry(item.preCorrected, null);
                         detectSectionSync(item.preCorrected);
                         return { ja: item.preCorrected, en: null, isAiSuccess: false, status: 'スキップ（15RPM保護ガード作動）', model: '-', latency: 0, preCorrected: item.preCorrected, dictChanged: item.dictChanged, rawChunk: item.rawChunk };
                     });
@@ -9201,11 +9383,11 @@ function isIncompletePhrase(text) {
                     userPrompt += `【本日の登壇者・固有名詞リスト（最優先で正確に表記すること）】: ${todayVocab.join(', ')}\n\n`;
                 }
 
-                const validContext = isTest ? [] : recentContextHistory.filter(c => c && c.trim());
+                const formattedContext = isTest ? '' : formatRecentContextForPrompt(recentContextHistory, MAX_RECENT_CONTEXT_ITEMS);
 
-                if (validContext.length > 0) {
+                if (formattedContext) {
 
-                    userPrompt += `【直前の発話文脈】\n${validContext.slice(-2).join('\n')}\n\n`;
+                    userPrompt += `【直前の発話文脈（登場人物・主語・代名詞の一貫性維持に参照すること）】\n${formattedContext}\n\n`;
 
                 }
 
@@ -9596,8 +9778,7 @@ function isIncompletePhrase(text) {
                                     const matchingRawText = (mergedSentences.length === items.length && items[idx]) ? items[idx].rawChunk : combinedRaw;
                                     const isRawSacrament = /パンを祝福|水を祝福|御子の体の記念|御子の血の記念/.test(matchingRawText);
                                     if (!isSacramentPrayerText || isRawSacrament) {
-                                        recentContextHistory.push(jaText);
-                                        if (recentContextHistory.length > 3) recentContextHistory.shift();
+                                        pushRecentContextEntry(jaText, enText);
                                     }
 
                                     // 場面自動判定はAI生成テキストではなく「マイクの生音声RAW」のみから判定（ハルシネーションの自己感染防止）
@@ -9661,8 +9842,7 @@ function isIncompletePhrase(text) {
 
                             aiStats.aiCorrected++;
 
-                            recentContextHistory.push(rawJaText);
-                            if (recentContextHistory.length > 3) recentContextHistory.shift();
+                            pushRecentContextEntry(rawJaText, null);
                             detectSectionSync(items[0] ? items[0].rawChunk : rawJaText, false);
                             updateAiStatsDisplay();
 
@@ -9745,20 +9925,19 @@ function isIncompletePhrase(text) {
 
             // 全失敗時（タイムアウト等）: 英語を諦めずに高速フォールバック翻訳（translateText）で救出
             const fallbackSentences = await Promise.all(items.map(async item => {
-                if (!isTest) {
-                    aiStats.dictFallbacks++;
-                    recentContextHistory.push(item.preCorrected);
-                    if (recentContextHistory.length > 3) recentContextHistory.shift();
-                    detectSectionSync(item.preCorrected);
-                }
-
                 let fallbackEn = null;
                 try {
                     if (typeof translateText === 'function') {
-                        fallbackEn = await translateText(item.preCorrected, 'en');
+                        fallbackEn = await translateText(item.preCorrected, 'en', currentInputLanguage || 'ja');
                     }
                 } catch (te) {
                     console.warn('Fallback translation error:', te);
+                }
+
+                if (!isTest) {
+                    aiStats.dictFallbacks++;
+                    pushRecentContextEntry(item.preCorrected, fallbackEn);
+                    detectSectionSync(item.preCorrected);
                 }
 
                 return {
@@ -13152,9 +13331,10 @@ ${fullText}`;
 
         const recentBatchInputHistory = []; // 直近バッチ投入履歴（多層巻き戻り・二重投入防止用）
 
-        // 新話者交代時（アーメン等）のバッチ履歴リフレッシュ
+        // 新話者交代時（アーメン・沈黙キープアライブ等）のバッチ履歴およびAI文脈メモリのリフレッシュ
         function resetRecentBatchHistoryForNewSpeaker() {
             recentBatchInputHistory.length = 0;
+            clearRecentContextHistory();
         }
         window.resetRecentBatchHistoryForNewSpeaker = resetRecentBatchHistoryForNewSpeaker;
 
@@ -13180,7 +13360,26 @@ ${fullText}`;
             function addToBatchBuffer(rawChunk) {
                 if (!rawChunk || !rawChunk.trim()) return;
 
-                const trimmedRaw = rawChunk.trim();
+                const originalTrimmedRaw = rawChunk.trim();
+
+                // 【複数文スマート自動小分け】段落や複数文が届いた場合、1文ずつ分解して先行配信（1対1上書きの保証）
+                const sentences = splitIntoIndividualSentences(originalTrimmedRaw);
+                if (sentences.length > 1) {
+                    for (const s of sentences) {
+                        addToBatchBuffer(s);
+                    }
+                    return;
+                }
+
+                // ステップ3.46（翻訳洗練化計画 Step 2）: 日本語入力時の単体相槌・フィラー抑制 ＆ 仮字幕フィラー整理
+                const isJapaneseInput = (typeof currentInputLanguage === 'undefined' || !currentInputLanguage || currentInputLanguage === 'ja');
+                if (isJapaneseInput && typeof isFillerOnlyJapanese === 'function' && isFillerOnlyJapanese(originalTrimmedRaw)) {
+                    console.log(`[Host] 🔇 単体相槌・フィラー（${originalTrimmedRaw}）を抑制しました`);
+                    return;
+                }
+                const trimmedRaw = (isJapaneseInput && typeof cleanJapaneseSpokenFillers === 'function')
+                    ? (cleanJapaneseSpokenFillers(originalTrimmedRaw) || originalTrimmedRaw)
+                    : originalTrimmedRaw;
 
                 // 【極小ノイズ・語尾切れ端の単独配信ガード（未完バッファ連結を阻害しない安全設計）】
                 // 「す」「あむ」「えっと」等の短片に加え、単独で降ってきた句点付き語尾残骸（「した。」「ます。」「である。」等）を遮断する
@@ -13198,15 +13397,6 @@ ${fullText}`;
                     (trimmedRaw.length <= 3 && !/[。！？.!?]/.test(trimmedRaw));
                 if (isTinyNoise && (strippedContent.length === 0 || !hasIncompletePendingLast)) {
                     console.log(`[Host] 🔇 極小ノイズ/語尾断片（${trimmedRaw}）を保留（単独配信を抑制）`);
-                    return;
-                }
-
-                // 【複数文スマート自動小分け】段落や複数文が届いた場合、1文ずつ分解して先行配信（1対1上書きの保証）
-                const sentences = splitIntoIndividualSentences(trimmedRaw);
-                if (sentences.length > 1) {
-                    for (const s of sentences) {
-                        addToBatchBuffer(s);
-                    }
                     return;
                 }
 
@@ -13308,6 +13498,8 @@ ${fullText}`;
                                 englishText: null,
                                 translations: null,
                                 isProvisional: true,
+                                expectAiUpdate: !!(isGeminiAiEnabled && geminiApiKey && geminiApiKey.trim()),
+                                sourceLang: currentInputLanguage || 'ja',
                                 isAiApplied: false
                             });
                             updateHostTranscript(lastItem.id, combinedPreCorrected, null, false, null, true);
@@ -13643,23 +13835,9 @@ ${fullText}`;
                         let finalAction = 'BROADCAST';
 
                         if (item.isAlreadyBroadcast) {
-                            // 即時先行配信済み（全自動モード） ➔ 聴講者画面の既存カードを差分上書き更新（0ms重複防止）
-                            broadcastToViewers({
-                                type: 'update_caption',
-                                id: item.id,
-                                text: processedChunk,
-                                englishText: englishText,
-                                translations: translations,
-                                isAiApplied: isAi,
-                                isProvisional: false
-                            });
-                            updateHostTranscript(item.id, processedChunk, englishText, isAi, translations);
-                            finalAction = 'UPDATE_BROADCAST';
-
                             // 【事後スマート統合: 親カード100%保護付き双方向包含・末尾エコー吸収】
-                            // AI補正の結果、
-                            // ① 今回のカードが直前の長い親カード（最大4件・25秒以内）に包含される末尾断片・文末エコーである場合 ➔ 親カードを残し、今回の断片カードを即消去（REMOVE_CURRENT）
-                            // ② 今回のカードが直前の短い途中経過カードを包含して完成版に昇格した場合 ➔ 古い途中経過カードを消去し、今回の完成版カードを残す（REMOVE_PREV）
+                            // ステップ3.48: 末尾断片を吸収消去（REMOVE_CURRENT）する場合は確定 update_caption を送らず直接 remove_caption することで一瞬のカード出現・チラつきを完全防止
+                            let postDecision = { action: 'KEEP' };
                             if (transcriptHistory && transcriptHistory.length >= 2) {
                                 const curIdx = transcriptHistory.findIndex(h => h.id === item.id);
                                 if (curIdx > 0) {
@@ -13671,30 +13849,45 @@ ${fullText}`;
                                             prevCandidates.push(transcriptHistory[prevIdx]);
                                         }
                                     }
-
-                                    const decision = decideSmartConsolidation(processedChunk, prevCandidates, {
+                                    postDecision = decideSmartConsolidation(processedChunk, prevCandidates, {
                                         mode: 'post',
                                         now: Date.now(),
                                         maxAgeMs: 25000
                                     });
+                                }
+                            }
 
-                                    if (decision.action === 'REMOVE_CURRENT') {
-                                        console.log(`[Host] 🧹 事後スマート統合(後方断片吸収): 親カード(${decision.parentId || 'prev'})を保護し、末尾断片カード(${item.id})を吸収消去 (${decision.reason}): "${processedChunk}"`);
+                            if (postDecision.action === 'REMOVE_CURRENT') {
+                                console.log(`[Host] 🧹 事後スマート統合(後方断片吸収): 親カード(${postDecision.parentId || 'prev'})を保護し、末尾断片カード(${item.id})を吸収消去 (${postDecision.reason}): "${processedChunk}"`);
+                                broadcastToViewers({
+                                    type: 'remove_caption',
+                                    id: item.id
+                                });
+                                removeHostTranscript(item.id);
+                                finalAction = 'ABSORBED_INTO_PARENT';
+                            } else {
+                                // 即時先行配信済み（全自動モード） ➔ 聴講者画面のカードを確定更新
+                                broadcastToViewers({
+                                    type: 'update_caption',
+                                    id: item.id,
+                                    text: processedChunk,
+                                    englishText: englishText,
+                                    translations: translations,
+                                    sourceLang: batchSourceLang,
+                                    isAiApplied: isAi,
+                                    isProvisional: false
+                                });
+                                updateHostTranscript(item.id, processedChunk, englishText, isAi, translations);
+                                finalAction = 'UPDATE_BROADCAST';
+
+                                if (postDecision.action === 'REMOVE_PREV' && Array.isArray(postDecision.targetIds)) {
+                                    for (const targetPrevId of postDecision.targetIds) {
+                                        console.log(`[Host] 🧹 事後スマート統合(完成版昇格): 直前の途中経過カード(${targetPrevId})を消去して最新完成版(${item.id})に統合 (${postDecision.reason})`);
                                         broadcastToViewers({
                                             type: 'remove_caption',
-                                            id: item.id
+                                            id: targetPrevId
                                         });
-                                        removeHostTranscript(item.id);
-                                        finalAction = 'ABSORBED_INTO_PARENT';
-                                    } else if (decision.action === 'REMOVE_PREV' && Array.isArray(decision.targetIds)) {
-                                        for (const targetPrevId of decision.targetIds) {
-                                            console.log(`[Host] 🧹 事後スマート統合(完成版昇格): 直前の途中経過カード(${targetPrevId})を消去して最新完成版(${item.id})に統合 (${decision.reason})`);
-                                            broadcastToViewers({
-                                                type: 'remove_caption',
-                                                id: targetPrevId
-                                            });
-                                            removeHostTranscript(targetPrevId);
-                                        }
+                                        removeHostTranscript(targetPrevId);
                                     }
                                 }
                             }
@@ -13835,19 +14028,8 @@ ${fullText}`;
                         let finalAction = 'BROADCAST';
 
                         if (item.isAlreadyBroadcast) {
-                            broadcastToViewers({
-                                type: 'update_caption',
-                                id: item.id,
-                                text: processedChunk,
-                                englishText: null,
-                                translations: null,
-                                isProvisional: false,
-                                isAiApplied: false
-                            });
-                            updateHostTranscript(item.id, processedChunk, null, false);
-                            finalAction = 'UPDATE_BROADCAST';
-
-                            // フォールバック確定時にも親カードへの末尾断片吸収を適用
+                            // フォールバック確定時にも親カードへの末尾断片吸収を先行判定し、不要な確定更新チラつきを防止
+                            let fbDecision = { action: 'KEEP' };
                             if (transcriptHistory && transcriptHistory.length >= 2) {
                                 const curIdx = transcriptHistory.findIndex(h => h.id === item.id);
                                 if (curIdx > 0) {
@@ -13857,17 +14039,30 @@ ${fullText}`;
                                         if (prevIdx < 0) break;
                                         if (transcriptHistory[prevIdx]) prevCandidates.push(transcriptHistory[prevIdx]);
                                     }
-                                    const fbDecision = decideSmartConsolidation(processedChunk, prevCandidates, {
+                                    fbDecision = decideSmartConsolidation(processedChunk, prevCandidates, {
                                         mode: 'post',
                                         now: Date.now(),
                                         maxAgeMs: 25000
                                     });
-                                    if (fbDecision.action === 'REMOVE_CURRENT') {
-                                        broadcastToViewers({ type: 'remove_caption', id: item.id });
-                                        removeHostTranscript(item.id);
-                                        finalAction = 'ABSORBED_INTO_PARENT';
-                                    }
                                 }
+                            }
+                            if (fbDecision.action === 'REMOVE_CURRENT') {
+                                broadcastToViewers({ type: 'remove_caption', id: item.id });
+                                removeHostTranscript(item.id);
+                                finalAction = 'ABSORBED_INTO_PARENT';
+                            } else {
+                                broadcastToViewers({
+                                    type: 'update_caption',
+                                    id: item.id,
+                                    text: processedChunk,
+                                    englishText: null,
+                                    translations: null,
+                                    sourceLang: currentInputLanguage || 'ja',
+                                    isProvisional: false,
+                                    isAiApplied: false
+                                });
+                                updateHostTranscript(item.id, processedChunk, null, false);
+                                finalAction = 'UPDATE_BROADCAST';
                             }
                         } else if (isManualMode) {
                             const sentInfo = manualBroadcastSentMap.get(item.id);
@@ -14419,6 +14614,8 @@ ${fullText}`;
                 transcriptHistory.length = 0;
 
                 recentSentHistory.length = 0;
+
+                clearRecentContextHistory();
 
                 lastCommittedInterim = '';
 
@@ -15045,6 +15242,419 @@ ${fullText}`;
             }, 5000);
         }
 
+        // ==================== ステップ3.48: 外国語聴講者向け 仮字幕保留バッファ & パケット直列処理 ====================
+        // 聴講者側の多言語翻訳・画面描画の順序保証キュー（翻訳速度差・再接続を跨いだ順序逆転を防止）
+        let viewerCaptionQueue = Promise.resolve();
+
+        // 外国語モード時に「未翻訳日本語の一瞬表示」「全文差し替え」「1行→2行の高さジャンプ」を防ぐ保留マップ
+        const viewerPendingProvisionalMap = new Map();
+        const MAX_PENDING_PROVISIONAL_ITEMS = 100;
+        let PROVISIONAL_RESCUE_TIMEOUT_MS = 15000; // ホスト切断等で確定パケットが15秒届かない場合の自動救済タイマー
+
+        function clearViewerProvisionalCaption(captionId) {
+            if (!captionId || !viewerPendingProvisionalMap.has(captionId)) return null;
+            const entry = viewerPendingProvisionalMap.get(captionId);
+            if (entry && entry.rescueTimer) {
+                clearTimeout(entry.rescueTimer);
+                entry.rescueTimer = null;
+            }
+            viewerPendingProvisionalMap.delete(captionId);
+            return entry || null;
+        }
+
+        function holdViewerProvisionalCaption(meta) {
+            if (!meta || !meta.id) return;
+            const prev = viewerPendingProvisionalMap.get(meta.id);
+            if (prev && prev.rescueTimer) {
+                clearTimeout(prev.rescueTimer);
+                prev.rescueTimer = null;
+            }
+
+            if (!prev && viewerPendingProvisionalMap.size >= MAX_PENDING_PROVISIONAL_ITEMS) {
+                const oldestKey = viewerPendingProvisionalMap.keys().next().value;
+                clearViewerProvisionalCaption(oldestKey);
+            }
+
+            const preservedTimestamp = (prev && prev.timestamp)
+                || meta.timestamp
+                || new Date().toLocaleTimeString('ja-JP', { hour: '2-digit', minute: '2-digit', second: '2-digit' });
+            const preservedSourceLang = meta.sourceLang || (prev && prev.sourceLang) || 'ja';
+            const latestText = meta.text || (prev && prev.text) || '';
+            const latestOriginalText = meta.originalText || latestText || (prev && prev.originalText) || '';
+            const createdAt = (prev && prev.createdAt) || Date.now();
+            const holdId = meta.id;
+
+            // 万一ホストPCがスリープ・切断して update_caption が届かなかった場合でも字幕欠損ゼロを保証する15秒救済タイマー
+            const rescueTimer = setTimeout(() => {
+                viewerCaptionQueue = viewerCaptionQueue.then(async () => {
+                    const expired = clearViewerProvisionalCaption(holdId);
+                    if (!expired || !expired.text) return;
+                    const existingCard = viewerCaptionFeed ? viewerCaptionFeed.querySelector(`[data-caption-id="${expired.id}"]`) : null;
+                    if (existingCard) return;
+
+                    const targetLang = targetLangSelect ? targetLangSelect.value : 'en';
+                    const srcLang = expired.sourceLang || 'ja';
+                    let mainText = expired.text;
+                    let subText = '';
+                    if (targetLang !== srcLang) {
+                        try {
+                            mainText = await translateText(expired.text, targetLang, srcLang);
+                            subText = expired.text;
+                        } catch (e) {
+                            mainText = expired.text;
+                        }
+                    }
+                    appendViewerCaption(
+                        mainText,
+                        subText,
+                        expired.timestamp,
+                        srcLang,
+                        expired.id,
+                        false,
+                        srcLang === 'ja' ? expired.text : null,
+                        srcLang === 'en' ? expired.text : null,
+                        null
+                    );
+                }).catch(err => {
+                    console.warn('[Viewer] 保留仮字幕の救済描画エラー:', err);
+                });
+            }, PROVISIONAL_RESCUE_TIMEOUT_MS);
+
+            viewerPendingProvisionalMap.set(holdId, {
+                id: holdId,
+                text: latestText,
+                originalText: latestOriginalText,
+                timestamp: preservedTimestamp,
+                sourceLang: preservedSourceLang,
+                sectionType: meta.sectionType || (prev && prev.sectionType) || null,
+                createdAt: createdAt,
+                rescueTimer: rescueTimer
+            });
+
+            // 仮カードを画面に出さない代わりに、上部インジケーターで「AI翻訳中...」を静かに提示して進行を伝える
+            if (typeof currentViewerLiveActivityState !== 'undefined' && currentViewerLiveActivityState === 'idle' && typeof updateViewerLiveActivityUI === 'function') {
+                updateViewerLiveActivityUI('translating');
+            }
+        }
+
+        function flushPendingProvisionalsForMatchingLang(newLang) {
+            if (!newLang || viewerPendingProvisionalMap.size === 0) return;
+            const matchingIds = [];
+            for (const [id, entry] of viewerPendingProvisionalMap.entries()) {
+                if ((entry.sourceLang || 'ja') === newLang) {
+                    matchingIds.push(id);
+                }
+            }
+            if (matchingIds.length === 0) return;
+
+            viewerCaptionQueue = viewerCaptionQueue.then(() => {
+                for (const id of matchingIds) {
+                    const entry = clearViewerProvisionalCaption(id);
+                    if (!entry || !entry.text) continue;
+                    const exists = viewerCaptionFeed ? viewerCaptionFeed.querySelector(`[data-caption-id="${entry.id}"]`) : null;
+                    if (exists) continue;
+                    const srcLang = entry.sourceLang || 'ja';
+                    appendViewerCaption(
+                        entry.text,
+                        '',
+                        entry.timestamp,
+                        srcLang,
+                        entry.id,
+                        true,
+                        srcLang === 'ja' ? entry.text : null,
+                        srcLang === 'en' ? entry.text : null,
+                        null
+                    );
+                }
+            }).catch(err => {
+                console.warn('[Viewer] 言語切替時の保留仮字幕展開エラー:', err);
+            });
+        }
+
+        async function processViewerCaptionPacket(data) {
+            const targetLang = targetLangSelect ? targetLangSelect.value : 'en';
+            const sourceLang = data.sourceLang || 'ja';
+            // 日本語話者の場合は、生音声RAWではなく「AI文脈補正後の日本語(data.text)」をサブテキストとして採用
+            const refinedSubText = (sourceLang === 'ja') ? (data.text || data.originalText) : (data.originalText || data.text);
+
+            // 1. ホスト側Gemini（または定型句マップ）が既に当該言語を翻訳済みの場合は即座に表示（外部翻訳APIを完全バイパス・遅延0ms）
+            const directTranslation = (targetLang === 'en' && data.englishText)
+                ? data.englishText
+                : (data.translations && data.translations[targetLang])
+                    ? data.translations[targetLang]
+                    : null;
+
+            // 2. ステップ3.48: 外国語聴講者かつAI確定待ちの仮字幕は、未翻訳日本語カードを先行描画せず保留バッファで待機
+            const shouldHoldProvisional = !!data.isProvisional
+                && (data.expectAiUpdate !== false)
+                && (targetLang !== sourceLang)
+                && !directTranslation;
+            if (shouldHoldProvisional) {
+                holdViewerProvisionalCaption(data);
+                return;
+            }
+
+            if (data.id) {
+                clearViewerProvisionalCaption(data.id);
+            }
+
+            if (targetLang === 'ja') {
+                const subText = (sourceLang !== 'ja') ? refinedSubText : '';
+                appendViewerCaption(data.text, subText, data.timestamp, sourceLang, data.id, !!data.isProvisional, data.text, data.englishText || null, data.translations || null);
+            } else if (directTranslation) {
+                const subText = (targetLang !== sourceLang) ? refinedSubText : '';
+                appendViewerCaption(directTranslation, subText, data.timestamp, sourceLang, data.id, !!data.isProvisional, data.text, data.englishText || null, data.translations || null);
+            } else {
+                // 同一言語（英語話者×英語Viewer等）またはAI無効時の機械翻訳フォールバック
+                await handleIncomingCaption(data.text, data.timestamp, sourceLang, data.id, !!data.isProvisional, data.expectAiUpdate !== false);
+            }
+        }
+
+        async function processViewerUpdateCaptionPacket(data) {
+            const targetLang = targetLangSelect ? targetLangSelect.value : 'ja';
+            const pendingMeta = data.id ? viewerPendingProvisionalMap.get(data.id) : null;
+            const effectiveSourceLang = data.sourceLang || (pendingMeta && pendingMeta.sourceLang) || 'ja';
+            const effectiveTimestamp = data.timestamp
+                || (pendingMeta && pendingMeta.timestamp)
+                || new Date().toLocaleTimeString('ja-JP', { hour: '2-digit', minute: '2-digit', second: '2-digit' });
+
+            const directTranslation = (targetLang === 'en' && data.englishText)
+                ? data.englishText
+                : (data.translations && data.translations[targetLang])
+                    ? data.translations[targetLang]
+                    : null;
+
+            const card = viewerCaptionFeed ? viewerCaptionFeed.querySelector(`[data-caption-id="${data.id}"]`) : null;
+            if (!card) {
+                // ステップ3.48: スマートアペンドによる仮更新（isProvisional: true）の場合は新規カード化・外部API翻訳を行わず保留バッファを更新
+                if (data.isProvisional && (data.expectAiUpdate !== false) && (targetLang !== effectiveSourceLang) && !directTranslation) {
+                    holdViewerProvisionalCaption({
+                        id: data.id,
+                        text: data.text,
+                        originalText: data.originalText || data.text,
+                        timestamp: effectiveTimestamp,
+                        sourceLang: effectiveSourceLang,
+                        sectionType: data.sectionType || null
+                    });
+                    return;
+                }
+
+                // 翻訳完了（または先行生字幕パケット未達時の確定救出）: 初回発話タイムスタンプを引き継いで完成2段カードを滑らかに新規表示
+                if (data.id) {
+                    clearViewerProvisionalCaption(data.id);
+                }
+
+                let mainText = data.text || '';
+                let subText = '';
+                if (targetLang === 'ja') {
+                    mainText = data.text || '';
+                    subText = data.englishText || ((effectiveSourceLang !== 'ja') ? (data.originalText || '') : '');
+                } else if (targetLang === effectiveSourceLang) {
+                    mainText = data.text || '';
+                    subText = '';
+                } else if (directTranslation) {
+                    mainText = directTranslation;
+                    subText = data.text || data.originalText || '';
+                } else if (data.text) {
+                    try {
+                        mainText = await translateText(data.text, targetLang, effectiveSourceLang);
+                        subText = data.text;
+                    } catch (e) {
+                        mainText = data.text;
+                    }
+                }
+
+                appendViewerCaption(
+                    mainText,
+                    subText,
+                    effectiveTimestamp,
+                    effectiveSourceLang,
+                    data.id,
+                    !!data.isProvisional,
+                    effectiveSourceLang === 'ja' ? data.text : null,
+                    data.englishText || (effectiveSourceLang === 'en' ? data.text : null),
+                    data.translations
+                );
+                const newCard = viewerCaptionFeed ? viewerCaptionFeed.querySelector(`[data-caption-id="${data.id}"]`) : null;
+                if (newCard) {
+                    const newBadgeEl = newCard.querySelector('.caption-status-badge');
+                    if (newBadgeEl) {
+                        if (data.isAiApplied) {
+                            newBadgeEl.innerHTML = getBadgeHtml('ai', targetLang);
+                        } else if (data.isProvisional) {
+                            newBadgeEl.innerHTML = getBadgeHtml('realtime', targetLang);
+                        }
+                    }
+                }
+                return;
+            }
+
+            if (!data.isProvisional && data.id) {
+                clearViewerProvisionalCaption(data.id);
+            }
+
+            if (effectiveSourceLang === 'ja' && data.text) {
+                card.dataset.jaText = data.text;
+            } else if (!card.dataset.jaText && data.text && targetLang === 'ja') {
+                card.dataset.jaText = data.text;
+            }
+            if (data.englishText) {
+                card.dataset.enText = data.englishText;
+            } else if (effectiveSourceLang === 'en' && data.text) {
+                card.dataset.enText = data.text;
+            }
+            if (data.translations) card.dataset.translations = JSON.stringify(data.translations);
+            const jaTextEl = card.querySelector('.caption-ja-text');
+            const enTextEl = card.querySelector('.caption-en-text');
+            const badgeEl = card.querySelector('.caption-status-badge');
+            const refBadgeEl = card.querySelector('.caption-ref-badge');
+
+            if (targetLang === 'ja') {
+                if (jaTextEl && data.text) {
+                    jaTextEl.innerHTML = formatJapaneseWithBudouX(data.text);
+                }
+                if (enTextEl) {
+                    if (data.englishText) {
+                        enTextEl.textContent = data.englishText;
+                        enTextEl.classList.remove('hidden');
+                    }
+                }
+            } else if (targetLang === effectiveSourceLang) {
+                if (jaTextEl && data.text) {
+                    jaTextEl.textContent = data.text;
+                }
+            } else if (directTranslation) {
+                if (jaTextEl) {
+                    jaTextEl.textContent = directTranslation;
+                }
+                if (enTextEl && data.text) {
+                    enTextEl.innerHTML = formatJapaneseWithBudouX(data.text);
+                    enTextEl.classList.remove('hidden');
+                }
+            } else if (data.text) {
+                // ステップ3.48: 既存カードに対する仮更新（isProvisional: true）では外部翻訳APIを叩かずキャッシュのみ参照
+                if (data.isProvisional && (data.expectAiUpdate !== false)) {
+                    const cached = getCachedTranslation(data.text, targetLang, effectiveSourceLang);
+                    if (cached) {
+                        if (jaTextEl) jaTextEl.textContent = cached;
+                        if (enTextEl) {
+                            enTextEl.innerHTML = formatJapaneseWithBudouX(data.text);
+                            enTextEl.classList.remove('hidden');
+                        }
+                    }
+                } else {
+                    // 確定字幕またはAI無効時のクライアント翻訳フォールバック
+                    try {
+                        const translated = await translateText(data.text, targetLang, effectiveSourceLang);
+                        if (jaTextEl) jaTextEl.textContent = translated;
+                        if (enTextEl) {
+                            enTextEl.innerHTML = formatJapaneseWithBudouX(data.text);
+                            enTextEl.classList.remove('hidden');
+                        }
+                    } catch (e) {
+                        console.warn('Update caption translation error:', e);
+                    }
+                }
+            }
+
+            // 聖句・賛美歌ハイライトバッジの更新
+            if (refBadgeEl) {
+                refBadgeEl.innerHTML = getRefBadgeHtml(data.text, data.englishText);
+            }
+
+            // バッジの更新（選択言語に応じた多言語バッジ表示）
+            if (badgeEl) {
+                if (data.isAiApplied) {
+                    badgeEl.innerHTML = getBadgeHtml('ai', targetLang);
+                } else if (data.isProvisional) {
+                    badgeEl.innerHTML = getBadgeHtml('realtime', targetLang);
+                } else {
+                    badgeEl.innerHTML = '';
+                }
+            }
+
+            // ユーザーが手動スクロール中でなく、最下部付近にいる時のみスクロール追従
+            if (!isUserManuallyScrolling && isViewerNearBottom()) {
+                smoothScrollToLatest(CONSTANT_SCROLL_SPEED_PX_PER_SEC);
+            }
+        }
+
+        async function processViewerSyncHistoryPacket(data) {
+            if (!data || !Array.isArray(data.history)) return;
+            const targetLang = targetLangSelect ? targetLangSelect.value : 'en';
+            let hasUpdatedExisting = false;
+            for (const item of data.history) {
+                if (!item || !item.id) continue;
+                clearViewerProvisionalCaption(item.id);
+                const exists = viewerCaptionFeed ? viewerCaptionFeed.querySelector(`[data-caption-id="${item.id}"]`) : null;
+                if (exists) {
+                    // 既に画面に存在する場合でも、新しい言語の翻訳データがあればデータセットを更新
+                    let updated = false;
+                    if (item.englishText && exists.dataset.enText !== item.englishText) {
+                        exists.dataset.enText = item.englishText;
+                        updated = true;
+                    }
+                    if (item.translations && typeof item.translations === 'object') {
+                        const newTransStr = JSON.stringify(item.translations);
+                        if (exists.dataset.translations !== newTransStr) {
+                            exists.dataset.translations = newTransStr;
+                            updated = true;
+                        }
+                    }
+                    if (updated) hasUpdatedExisting = true;
+                    continue; // 二重追加はしない
+                }
+
+                let mainText = item.text || '';
+                let subText = '';
+                if (targetLang === 'ja') {
+                    mainText = item.text || '';
+                    subText = item.englishText || ((item.sourceLang && item.sourceLang !== 'ja') ? (item.originalText || '') : '');
+                } else if (targetLang === 'en' && item.englishText) {
+                    mainText = item.englishText;
+                    subText = item.text || '';
+                } else if (item.translations && item.translations[targetLang]) {
+                    mainText = item.translations[targetLang];
+                    subText = item.text || '';
+                } else if (item.text) {
+                    try {
+                        mainText = await translateText(item.text, targetLang, item.sourceLang || 'ja');
+                        subText = item.text;
+                    } catch(e) {
+                        mainText = item.text;
+                    }
+                }
+
+                appendViewerCaption(mainText, subText, item.timestamp || '', item.sourceLang || 'ja', item.id, false, item.text, item.englishText, item.translations);
+                const cardEl = viewerCaptionFeed ? viewerCaptionFeed.querySelector(`[data-caption-id="${item.id}"]`) : null;
+                if (cardEl && item.isAiApplied) {
+                    const badgeEl = cardEl.querySelector('.caption-status-badge');
+                    if (badgeEl) badgeEl.innerHTML = getBadgeHtml('ai', targetLang);
+                }
+            }
+
+            if (hasUpdatedExisting) {
+                await rerenderExistingViewerCards(targetLang, viewerRenderGeneration);
+            }
+        }
+
+        function processViewerRemoveCaptionPacket(data) {
+            if (!data || !data.id) return;
+            // ステップ3.48: 保留バッファ中の断片であれば救済タイマーごと静かに消去
+            clearViewerProvisionalCaption(data.id);
+            if (viewerCaptionFeed) {
+                const safeId = (typeof CSS !== 'undefined' && typeof CSS.escape === 'function')
+                    ? CSS.escape(String(data.id))
+                    : String(data.id).replace(/"/g, '\\"');
+                const card = viewerCaptionFeed.querySelector(`[data-caption-id="${safeId}"]`);
+                if (card) {
+                    card.remove();
+                    if (viewerCardCount > 0) viewerCardCount--;
+                    if (totalCardsCount) totalCardsCount.textContent = viewerCardCount;
+                }
+            }
+        }
+
         function connectToHost(roomId) {
             // H1/H2修正: 接続世代番号をインクリメント（過去世代のイベント・タイマーを無効化）
             const currentGen = ++viewerConnectionGeneration;
@@ -15240,12 +15850,6 @@ ${fullText}`;
 
 
 
-            // 聴講者側の多言語翻訳・画面描画の順序保証キュー（翻訳速度差による文の順序逆転を完全防止）
-
-            let viewerCaptionQueue = Promise.resolve();
-
-
-
             conn.on('data', function(data) {
                 if (currentGen !== viewerConnectionGeneration) return;
 
@@ -15271,210 +15875,21 @@ ${fullText}`;
                         updateViewerSectionBadge(data.sectionType);
                     }
 
-                    viewerCaptionQueue = viewerCaptionQueue.then(async () => {
-                        const targetLang = targetLangSelect ? targetLangSelect.value : 'en';
-                        const sourceLang = data.sourceLang || 'ja';
-                        // 日本語話者の場合は、生音声RAWではなく「AI文脈補正後の日本語(data.text)」をサブテキストとして採用
-                        const refinedSubText = (sourceLang === 'ja') ? (data.text || data.originalText) : (data.originalText || data.text);
-
-                        // 1. ホスト側Geminiが既に当該言語（英語・タガログ語等）を高精度翻訳済みの場合は即座に表示（外部翻訳APIを完全バイパス・遅延0ms）
-                        const directTranslation = (targetLang === 'en' && data.englishText)
-                            ? data.englishText
-                            : (data.translations && data.translations[targetLang])
-                                ? data.translations[targetLang]
-                                : null;
-
-                        if (targetLang === 'ja') {
-                            const subText = (sourceLang !== 'ja') ? refinedSubText : '';
-                            appendViewerCaption(data.text, subText, data.timestamp, sourceLang, data.id, !!data.isProvisional, data.text, data.englishText || null, data.translations || null);
-                        } else if (directTranslation) {
-                            const subText = (targetLang !== sourceLang) ? refinedSubText : '';
-                            appendViewerCaption(directTranslation, subText, data.timestamp, sourceLang, data.id, !!data.isProvisional, data.text, data.englishText || null, data.translations || null);
-                        } else {
-                            // フォールバック: スマホ側の機械翻訳（AI更新待ちの仮字幕時はキャッシュのみ参照し外部API連打を抑制）
-                            await handleIncomingCaption(data.text, data.timestamp, sourceLang, data.id, !!data.isProvisional, data.expectAiUpdate !== false);
-                        }
-                    }).catch(err => {
+                    viewerCaptionQueue = viewerCaptionQueue.then(() => processViewerCaptionPacket(data)).catch(err => {
                         console.error('Viewer caption processing error:', err);
                     });
                 } else if (data.type === 'update_caption') {
-                    viewerCaptionQueue = viewerCaptionQueue.then(async () => {
-                        const targetLang = targetLangSelect ? targetLangSelect.value : 'ja';
-                        const directTranslation = (targetLang === 'en' && data.englishText)
-                            ? data.englishText
-                            : (data.translations && data.translations[targetLang])
-                                ? data.translations[targetLang]
-                                : null;
-
-                        const card = viewerCaptionFeed ? viewerCaptionFeed.querySelector(`[data-caption-id="${data.id}"]`) : null;
-                        if (!card) {
-                            // 先行生字幕パケット未達時の救出フォールバック（ゴミ箱ポイ捨てを完全防止）
-                            console.log(`[Viewer] 先行カード未達を検知。確定字幕から新規カードとして救出・描画します (ID: ${data.id})`);
-                            let mainText = data.text || '';
-                            let subText = '';
-                            if (targetLang === 'ja') {
-                                mainText = data.text || '';
-                                subText = data.englishText || ((data.sourceLang && data.sourceLang !== 'ja') ? (data.originalText || '') : '');
-                            } else if (directTranslation) {
-                                mainText = directTranslation;
-                                subText = data.text || data.originalText || '';
-                            } else if (data.text) {
-                                try {
-                                    mainText = await translateText(data.text, targetLang, data.sourceLang || 'ja');
-                                    subText = data.text;
-                                } catch (e) {
-                                    mainText = data.text;
-                                }
-                            }
-                            appendViewerCaption(mainText, subText, data.timestamp || new Date().toLocaleTimeString('ja-JP', { hour: '2-digit', minute: '2-digit', second: '2-digit' }), data.sourceLang || 'ja', data.id, false, data.text, data.englishText, data.translations);
-                            const newCard = viewerCaptionFeed ? viewerCaptionFeed.querySelector(`[data-caption-id="${data.id}"]`) : null;
-                            if (newCard) {
-                                const newBadgeEl = newCard.querySelector('.caption-status-badge');
-                                if (newBadgeEl && data.isAiApplied) {
-                                    newBadgeEl.innerHTML = getBadgeHtml('ai', targetLang);
-                                }
-                            }
-                            return;
-                        }
-
-                        card.dataset.jaText = data.text || card.dataset.jaText || '';
-                        if (data.englishText) card.dataset.enText = data.englishText;
-                        if (data.translations) card.dataset.translations = JSON.stringify(data.translations);
-                        const jaTextEl = card.querySelector('.caption-ja-text');
-                        const enTextEl = card.querySelector('.caption-en-text');
-                        const badgeEl = card.querySelector('.caption-status-badge');
-                        const refBadgeEl = card.querySelector('.caption-ref-badge');
-
-                        if (targetLang === 'ja') {
-                            if (jaTextEl && data.text) {
-                                jaTextEl.innerHTML = formatJapaneseWithBudouX(data.text);
-                            }
-                            if (enTextEl) {
-                                if (data.englishText) {
-                                    enTextEl.textContent = data.englishText;
-                                    enTextEl.classList.remove('hidden');
-                                }
-                            }
-                        } else if (directTranslation) {
-                            if (jaTextEl) {
-                                jaTextEl.textContent = directTranslation;
-                            }
-                            if (enTextEl && data.text) {
-                                enTextEl.innerHTML = formatJapaneseWithBudouX(data.text);
-                                enTextEl.classList.remove('hidden');
-                            }
-                        } else if (data.text) {
-                            // 直接翻訳がない外国語の場合はクライアント翻訳
-                            try {
-                                const translated = await translateText(data.text, targetLang, data.sourceLang || 'ja');
-                                if (jaTextEl) jaTextEl.textContent = translated;
-                                if (enTextEl) {
-                                    enTextEl.innerHTML = formatJapaneseWithBudouX(data.text);
-                                    enTextEl.classList.remove('hidden');
-                                }
-                            } catch (e) {
-                                console.warn('Update caption translation error:', e);
-                            }
-                        }
-
-                        // 聖句・賛美歌ハイライトバッジの更新
-                        if (refBadgeEl) {
-                            refBadgeEl.innerHTML = getRefBadgeHtml(data.text, data.englishText);
-                        }
-
-                        // バッジの更新（選択言語に応じた多言語バッジ表示）
-                        if (badgeEl) {
-                            if (data.isAiApplied) {
-                                badgeEl.innerHTML = getBadgeHtml('ai', targetLang);
-                            } else if (data.isProvisional) {
-                                badgeEl.innerHTML = getBadgeHtml('realtime', targetLang);
-                            } else {
-                                badgeEl.innerHTML = '';
-                            }
-                        }
-
-                        // ユーザーが手動スクロール中でなく、最下部付近にいる時のみスクロール追従
-                        if (!isUserManuallyScrolling && isViewerNearBottom()) {
-                            smoothScrollToLatest(CONSTANT_SCROLL_SPEED_PX_PER_SEC);
-                        }
-                    }).catch(err => {
+                    viewerCaptionQueue = viewerCaptionQueue.then(() => processViewerUpdateCaptionPacket(data)).catch(err => {
                         console.error('Viewer update_caption error:', err);
                     });
                 } else if (data.type === 'sync_history' && Array.isArray(data.history)) {
                     // 途中参加・再接続時、および言語切替時のバックログ自動補填同期
-                    viewerCaptionQueue = viewerCaptionQueue.then(async () => {
-                        const targetLang = targetLangSelect ? targetLangSelect.value : 'en';
-                        let hasUpdatedExisting = false;
-                        for (const item of data.history) {
-                            if (!item || !item.id) continue;
-                            const exists = viewerCaptionFeed ? viewerCaptionFeed.querySelector(`[data-caption-id="${item.id}"]`) : null;
-                            if (exists) {
-                                // 既に画面に存在する場合でも、新しい言語の翻訳データがあればデータセットを更新
-                                let updated = false;
-                                if (item.englishText && exists.dataset.enText !== item.englishText) {
-                                    exists.dataset.enText = item.englishText;
-                                    updated = true;
-                                }
-                                if (item.translations && typeof item.translations === 'object') {
-                                    const newTransStr = JSON.stringify(item.translations);
-                                    if (exists.dataset.translations !== newTransStr) {
-                                        exists.dataset.translations = newTransStr;
-                                        updated = true;
-                                    }
-                                }
-                                if (updated) hasUpdatedExisting = true;
-                                continue; // 二重追加はしない
-                            }
-
-                            let mainText = item.text || '';
-                            let subText = '';
-                            if (targetLang === 'ja') {
-                                mainText = item.text || '';
-                                subText = item.englishText || ((item.sourceLang && item.sourceLang !== 'ja') ? (item.originalText || '') : '');
-                            } else if (targetLang === 'en' && item.englishText) {
-                                mainText = item.englishText;
-                                subText = item.text || '';
-                            } else if (item.translations && item.translations[targetLang]) {
-                                mainText = item.translations[targetLang];
-                                subText = item.text || '';
-                            } else if (item.text) {
-                                try {
-                                    mainText = await translateText(item.text, targetLang, item.sourceLang || 'ja');
-                                    subText = item.text;
-                                } catch(e) {
-                                    mainText = item.text;
-                                }
-                            }
-
-                            appendViewerCaption(mainText, subText, item.timestamp || '', item.sourceLang || 'ja', item.id, false, item.text, item.englishText, item.translations);
-                            const cardEl = viewerCaptionFeed ? viewerCaptionFeed.querySelector(`[data-caption-id="${item.id}"]`) : null;
-                            if (cardEl && item.isAiApplied) {
-                                const badgeEl = cardEl.querySelector('.caption-status-badge');
-                                if (badgeEl) badgeEl.innerHTML = getBadgeHtml('ai', targetLang);
-                            }
-                        }
-
-                        if (hasUpdatedExisting) {
-                            await rerenderExistingViewerCards(targetLang, viewerRenderGeneration);
-                        }
-                    }).catch(err => {
+                    viewerCaptionQueue = viewerCaptionQueue.then(() => processViewerSyncHistoryPacket(data)).catch(err => {
                         console.error('Viewer sync_history error:', err);
                     });
                 } else if (data.type === 'remove_caption') {
                     // S-1修正: 翻訳待ち中のカード削除空振りを防ぐため、viewerCaptionQueue 内で順序同期して削除実行
-                    viewerCaptionQueue = viewerCaptionQueue.then(() => {
-                        if (data.id && viewerCaptionFeed) {
-                            const safeId = (typeof CSS !== 'undefined' && typeof CSS.escape === 'function')
-                                ? CSS.escape(String(data.id))
-                                : String(data.id).replace(/"/g, '\\"');
-                            const card = viewerCaptionFeed.querySelector(`[data-caption-id="${safeId}"]`);
-                            if (card) {
-                                card.remove();
-                                if (viewerCardCount > 0) viewerCardCount--;
-                                if (totalCardsCount) totalCardsCount.textContent = viewerCardCount;
-                            }
-                        }
-                    }).catch(err => {
+                    viewerCaptionQueue = viewerCaptionQueue.then(() => processViewerRemoveCaptionPacket(data)).catch(err => {
                         console.error('Viewer remove_caption error:', err);
                     });
                 }
@@ -16517,7 +16932,7 @@ ${fullText}`;
             const currentSizeClass = fontClasses[currentFontSizeIndex] || 'text-xl';
             const currentSubSizeClass = subFontClasses[currentFontSizeIndex] || 'text-sm';
             const item = document.createElement('div');
-            item.className = 'caption-card bg-slate-800/80 p-3.5 sm:p-4 rounded-xl border border-slate-700/60 shadow-md backdrop-blur-sm transition-all';
+            item.className = 'caption-card bg-slate-800/80 p-3.5 sm:p-4 rounded-xl border border-slate-700/60 shadow-md backdrop-blur-sm transition-all animate-fadeIn';
             if (captionId) {
                 item.dataset.captionId = captionId;
             }
