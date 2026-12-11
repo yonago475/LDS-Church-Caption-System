@@ -1431,6 +1431,12 @@
             "夜中 ワード": "米子ワード",
             "オンチー": "天の御父",
             "競技と聖約": "教義と聖約",
+            // --- 2026/12/11 テストログ分析に基づく安全プリセット（ステップ3.50: 複合語限定・誤爆防止） ---
+            "経験の思い": "敬虔な思い",
+            "経験な思い": "敬虔な思い",
+            "クリスマスの精霊": "クリスマスの精霊",
+            "クリスマスの聖霊": "クリスマスの精霊",
+            "あれものに贈り物": "ある者に贈り物",
 
             // --- 2026/09/01 手動修正ログ分析に基づく新用語プリセット ---
 
@@ -5231,6 +5237,7 @@ function isIncompletePhrase(text) {
             const now = new Date();
             const timeStr = now.toLocaleTimeString('ja-JP', { hour: '2-digit', minute: '2-digit', second: '2-digit' }) + '.' + String(now.getMilliseconds()).padStart(3, '0');
             const modelShort = activeLiveAsrModelInfo ? activeLiveAsrModelInfo.shortLabel : null;
+            const detailStr = errorMsg ? String(errorMsg) : null;
             const eventObj = {
                 time: timeStr,
                 timestamp: now.getTime(),
@@ -5238,7 +5245,8 @@ function isIncompletePhrase(text) {
                 model: modelShort,
                 latencyMs: latencyMs,
                 success: success,
-                errorMsg: errorMsg || null
+                detail: detailStr,
+                errorMsg: detailStr
             };
             liveReconnectEvents.push(eventObj);
             if (success) {
@@ -5248,7 +5256,7 @@ function isIncompletePhrase(text) {
                 else liveReconnectStats.unexpectedCount++;
                 liveReconnectStats.totalMs += latencyMs;
             }
-            console.log(`[Gemini Live${modelShort ? ' / ' + modelShort : ''}] 🔄 再接続イベント記録 [${reason}]: ${success ? '成功' : '失敗'} (${latencyMs}ms)`);
+            console.log(`[Gemini Live${modelShort ? ' / ' + modelShort : ''}] 🔄 再接続イベント記録 [${reason}]: ${success ? '成功' : '失敗'} (${latencyMs}ms)${detailStr ? ' [' + detailStr + ']' : ''}`);
         }
 
         function logDiagnosticTelemetry(data) {
@@ -7427,8 +7435,9 @@ function isIncompletePhrase(text) {
                                                    e.reason === 'MODEL_CHANGE' ? 'Liveモデル手動切替によるシームレス再接続' :
                                                    e.reason === 'LIVE1_FALLBACK' ? 'Live 1制限/エラー検知による3.5 Live自動退避' :
                                                    (e.reason === 'SILENCE_KEEPALIVE' ? '沈黙3分経過による予防的キープアライブ' : '突発切断による自動復旧');
+                                const detailText = e.detail || e.errorMsg || '';
                                 return `[${e.time}] 理由: ${e.reason}（${reasonDesc}）${e.model ? ` [モデル: ${e.model}]` : ''}\n` +
-                                       `  └─ 結果: ${e.success ? `✅ 成功 (${e.latencyMs}ms)` : `❌ 失敗 (${e.errorMsg || '接続エラー'})`}\n`;
+                                       `  └─ 結果: ${e.success ? `✅ 成功 (${e.latencyMs}ms)${detailText ? ` [詳細: ${detailText}]` : ''}` : `❌ 失敗 (${detailText || '接続エラー'})`}\n`;
                               }).join('') + '\n') +
                         `==================================================\n` +
                         `【スマホ配信（PeerJS シグナリング）イベント履歴】\n` +
@@ -8906,7 +8915,9 @@ function isIncompletePhrase(text) {
 
 9. 【省略主語・代名詞（I / he / she / they / we）の一貫性ロック】: 日本語では主語や目的語が頻繁に省略されるため、英語訳の代名詞（I / me / he / him / she / her / they / we）を決める際は必ず【直前の発話文脈】の登場人物と [EN: ...] の代名詞を確認し、人物の性別・単複・一人称／三人称を取り違えないこと（例: 直前まで姉妹の体験を語っている流れでの「肩を叩いて声をかけてくださいました」は me ではなく her、「思ったそうです」は he ではなく she に統一する）。
 
-10. 【言い淀み・自己言い直しの洗練（礼拝字幕スタイル）】: 話者が言い淀んだり直後に言い直した箇所（例: 「神殿の道を、あ、聖約の道を進む」→「聖約の道を進む」、「どのに行きたいと、どの神殿に行きたい」→「どの神殿に行きたい」）は、言い間違い側を削ぎ落として訂正後の本旨だけを残し、冗長なフィラー（「えっと」「あの」「まあ」「なんか」「〜っていうテーマなんですけど」）も礼拝字幕として読みやすく自然な日本語・英訳へ整えること（ただし話者が述べた事実・修飾・並列表現は省略しない）。
+10. 【言い淀み・自己言い直しの洗練（礼拝字幕スタイル）】: 話者が言い淀んだり直後に言い直した箇所（例: 「神殿の道を、あ、聖約の道を進む」→「聖約の道を進む」、「また実習生は互いに、また末日聖徒は互いに」→「また末日聖徒は互いに」、「どのに行きたいと、どの神殿に行きたい」→「どの神殿に行きたい」）は、言い間違い・直前の誤認識側を削ぎ落として訂正後の本旨だけを残し、冗長なフィラー（「えっと」「あの」「まあ」「なんか」「〜っていうテーマなんですけど」）も礼拝字幕として読みやすく自然な日本語・英訳へ整えること（ただし話者が述べた事実・修飾・並列表現は省略しない）。
+
+11. 【聖典要約の忠実翻訳 ＆ 異文脈ASR暴走の抑制】: 話者が聖典や文学作品を要約・一部引用して語っている場合、英語訳で話していない聖典全文（KJVの未発話節など）へ勝手に長く展開せず、話者が実際に口にした範囲と長さに忠実に訳すこと。また、前後の説教文脈と全く無関係な命令文や異分野フレーズ（例: 降誕の話の最中に「会話を簡略化して」等）が入力された場合は、文字通りの命令文へ丁寧語補完（「〜してください」等）せず、音韻と文脈から自然な語句を慎重に推測するか、推測困難な場合は意味を捏造せず最小限に留めること。
 
 
 
@@ -13050,30 +13061,32 @@ ${fullText}`;
             liveSessionTranscriptCount = 0;
             ws.onclose = (event) => {
                 const code = event ? event.code : 'unknown';
-                console.warn(`[Gemini Live / ${candidate.shortLabel}] WebSocket closed: ${code}`);
+                const closeReason = (event && event.reason) ? String(event.reason).trim() : '';
+                console.warn(`[Gemini Live / ${candidate.shortLabel}] WebSocket closed: ${code}${closeReason ? ' (' + closeReason + ')' : ''}`);
                 // 計画的リフレッシュ中の切断イベントは無視
                 if (isRefreshingLiveWs) return;
 
                 if (isLiveTranscribing) {
                     const sessionDurationMs = Date.now() - (ws._openedAt || liveSessionOpenedAt || Date.now());
+                    const closeDetail = `code:${code}${closeReason ? ', reason:' + closeReason : ''}, 稼働:${Math.round(sessionDurationMs / 1000)}s, 受信:${liveSessionTranscriptCount}件`;
                     const isQuotaOrPolicyClose = (code === 1007 || code === 1008 || code === 1011);
                     const isEarlyZeroTranscriptDrop = (sessionDurationMs < 5000 && liveSessionTranscriptCount === 0 && code !== 1000);
 
                     if (candidate.key === 'live-1' && selectedLiveAsrModelMode === 'auto' && (isQuotaOrPolicyClose || isEarlyZeroTranscriptDrop)) {
                         live1CooldownUntil = Date.now() + LIVE1_CIRCUIT_BREAKER_MS;
-                        console.warn(`[Gemini Live] 🛡️ Live 1 稼働直後の制限/エラー切断を検知 (code:${code}, ${sessionDurationMs}ms)。10分間クールダウンし 3.5 Live へ即時自動退避します。`);
+                        console.warn(`[Gemini Live] 🛡️ Live 1 制限/エラー切断を検知 (${closeDetail})。10分間クールダウンし 3.5 Live へ即時自動退避します。`);
                         setTimeout(() => {
                             if (isLiveTranscribing && !isRefreshingLiveWs) {
-                                refreshGeminiLiveSession('LIVE1_FALLBACK');
+                                refreshGeminiLiveSession('LIVE1_FALLBACK', closeDetail);
                             }
                         }, 300);
                         return;
                     }
 
-                    console.warn(`[Gemini Live / ${candidate.shortLabel}] ⚠️ 予期せぬ切断を検知しました。1秒後に自動復旧を試行します...`);
+                    console.warn(`[Gemini Live / ${candidate.shortLabel}] ⚠️ 予期せぬ切断を検知しました (${closeDetail})。1秒後に自動復旧を試行します...`);
                     setTimeout(() => {
                         if (isLiveTranscribing && !isRefreshingLiveWs) {
-                            refreshGeminiLiveSession('UNEXPECTED_CLOSE');
+                            refreshGeminiLiveSession('UNEXPECTED_CLOSE', closeDetail);
                         }
                     }, 1000);
                 }
@@ -13115,11 +13128,11 @@ ${fullText}`;
         }
 
         // Gemini 3.5 Transcribe Live セッションのシームレス再接続（リフレッシュ）
-        async function refreshGeminiLiveSession(reason) {
+        async function refreshGeminiLiveSession(reason, triggerDetail = null) {
             if (!isLiveTranscribing || isRefreshingLiveWs) return;
             isRefreshingLiveWs = true;
             const startTime = Date.now();
-            console.log(`[Gemini 3.5 Live] 🔄 セッション再接続開始 [理由: ${reason}]...`);
+            console.log(`[Gemini Live] 🔄 セッション再接続開始 [理由: ${reason}]${triggerDetail ? ' (' + triggerDetail + ')' : ''}...`);
 
             // 一時的に残余バッファをフラッシュ
             if (liveInputAccumulator && liveInputAccumulator.trim()) {
@@ -13167,8 +13180,8 @@ ${fullText}`;
                     }
                 }
 
-                logLiveReconnectEvent(reason, latencyMs, true);
-                console.log(`[Gemini 3.5 Live] ✅ セッション再接続完了 [理由: ${reason}] (${latencyMs}ms)`);
+                logLiveReconnectEvent(reason, latencyMs, true, triggerDetail);
+                console.log(`[Gemini Live] ✅ セッション再接続完了 [理由: ${reason}] (${latencyMs}ms)${triggerDetail ? ' [' + triggerDetail + ']' : ''}`);
 
                 // 画面上のステータスに短時間だけシームレス再接続完了を表示
                 if (speechStatus) {
