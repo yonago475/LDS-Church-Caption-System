@@ -604,17 +604,23 @@
                             </div>
                         </div>
 
-                        <!-- 音声認識エンジン切替（Gemini 3.5 Live / Web Speech API） -->
+                        <!-- 音声認識エンジン切替（Gemini Live [Live 1優先/3.5 Live自動退避] / Web Speech API） -->
                         <div class="flex flex-wrap items-center justify-between gap-2 p-2.5 bg-indigo-50/70 border border-indigo-100 rounded-xl my-2">
                             <div class="flex items-center gap-1.5 pl-1">
                                 <i class="fa-solid fa-bolt text-amber-500 text-sm"></i>
                                 <span class="text-xs font-bold text-indigo-950">認識エンジン:</span>
+                                <span id="activeLiveModelBadge" class="hidden text-[10px] px-2 py-0.5 rounded-full font-bold border shadow-xs"></span>
                             </div>
-                            <div class="flex items-center gap-2">
+                            <div class="flex flex-wrap items-center gap-2">
                                 <label class="inline-flex items-center gap-1.5 cursor-pointer text-xs font-bold text-indigo-950 bg-white px-2.5 py-1 rounded-lg border border-indigo-200 shadow-xs hover:bg-indigo-50">
                                     <input type="radio" name="asrEngineRadio" value="gemini-live" checked class="text-indigo-600 focus:ring-indigo-500">
-                                    <span>⚡ Gemini 3.5 Live (推奨・超高精度)</span>
+                                    <span>⚡ Gemini Live (推奨・超高精度)</span>
                                 </label>
+                                <select id="liveAsrModelSelect" title="Gemini Live 音声認識モデルの切替（認識中もシームレス切替可能）" class="text-[11px] font-semibold bg-white text-indigo-950 border border-indigo-200 rounded-lg px-2 py-1 shadow-xs focus:outline-none focus:ring-1 focus:ring-indigo-500 cursor-pointer">
+                                    <option value="auto">Live 1 優先 (自動退避)</option>
+                                    <option value="live-1">Live 1 固定 (新モデル検証)</option>
+                                    <option value="3.5-live">3.5 Live 固定 (従来)</option>
+                                </select>
                                 <label class="inline-flex items-center gap-1.5 cursor-pointer text-xs font-medium text-slate-600 bg-white px-2 py-1 rounded-lg border border-slate-200 hover:bg-slate-100">
                                     <input type="radio" name="asrEngineRadio" value="webspeech" class="text-indigo-600 focus:ring-indigo-500">
                                     <span>📢 Web Speech API</span>
@@ -5021,7 +5027,33 @@ function isIncompletePhrase(text) {
         // 音声認識エンジンの選択 ('gemini-live' | 'webspeech')
         let selectedAsrEngine = safeLocalStorageGet('lds_asr_engine', 'gemini-live');
 
-        // Gemini 3.5 Transcribe Live 用の状態変数
+        // ステップ3.49: Gemini Transcribe Live モデル定義 ＆ 自動フォールバック状態管理
+        const LIVE_ASR_MODELS = {
+            live1: {
+                key: 'live-1',
+                model: 'models/gemini-transcribe-live-1',
+                apiVersion: 'v1beta',
+                label: 'Gemini Transcribe Live 1',
+                shortLabel: 'Live 1'
+            },
+            live35: {
+                key: '3.5-live',
+                model: 'models/gemini-3.5-transcribe-live',
+                apiVersion: 'v1alpha',
+                label: 'Gemini 3.5 Transcribe Live',
+                shortLabel: '3.5 Live'
+            }
+        };
+        const LIVE1_CIRCUIT_BREAKER_MS = 10 * 60 * 1000; // Live 1 制限/エラー時の自動退避クールダウン（10分間）
+        let selectedLiveAsrModelMode = (() => {
+            const saved = safeLocalStorageGet('lds_live_asr_model_mode', 'auto');
+            return (saved === 'auto' || saved === 'live-1' || saved === '3.5-live') ? saved : 'auto';
+        })();
+        let activeLiveAsrModelInfo = null; // 現在接続中の Live モデル情報
+        let live1CooldownUntil = 0; // Live 1 サーキットブレーカー解除時刻
+        let liveSessionTranscriptCount = 0; // 現セッションで受信した認識チャンク数（接続直後の0件切断検知用）
+
+        // Gemini Transcribe Live 用の状態変数
         let liveWs = null;
         let liveAudioContext = null;
         let liveMediaStream = null;
@@ -5198,10 +5230,12 @@ function isIncompletePhrase(text) {
         function logLiveReconnectEvent(reason, latencyMs, success, errorMsg) {
             const now = new Date();
             const timeStr = now.toLocaleTimeString('ja-JP', { hour: '2-digit', minute: '2-digit', second: '2-digit' }) + '.' + String(now.getMilliseconds()).padStart(3, '0');
+            const modelShort = activeLiveAsrModelInfo ? activeLiveAsrModelInfo.shortLabel : null;
             const eventObj = {
                 time: timeStr,
                 timestamp: now.getTime(),
-                reason: reason, // 'AMEN', 'PROACTIVE_AGE_REFRESH', 'SILENCE_KEEPALIVE', 'UNEXPECTED_CLOSE'
+                reason: reason, // 'AMEN', 'PROACTIVE_AGE_REFRESH', 'SILENCE_KEEPALIVE', 'MODEL_CHANGE', 'LIVE1_FALLBACK', 'UNEXPECTED_CLOSE'
+                model: modelShort,
                 latencyMs: latencyMs,
                 success: success,
                 errorMsg: errorMsg || null
@@ -5214,7 +5248,7 @@ function isIncompletePhrase(text) {
                 else liveReconnectStats.unexpectedCount++;
                 liveReconnectStats.totalMs += latencyMs;
             }
-            console.log(`[Gemini 3.5 Live] 🔄 再接続イベント記録 [${reason}]: ${success ? '成功' : '失敗'} (${latencyMs}ms)`);
+            console.log(`[Gemini Live${modelShort ? ' / ' + modelShort : ''}] 🔄 再接続イベント記録 [${reason}]: ${success ? '成功' : '失敗'} (${latencyMs}ms)`);
         }
 
         function logDiagnosticTelemetry(data) {
@@ -5737,9 +5771,60 @@ function isIncompletePhrase(text) {
             setInputLanguage(currentInputLanguage);
         }
 
+        // ステップ3.49: 稼働中 Live モデルのバッジ表示更新
+        function updateActiveLiveModelUI(modelInfo) {
+            const badge = document.getElementById('activeLiveModelBadge');
+            if (!badge) return;
+            if (!modelInfo) {
+                badge.classList.add('hidden');
+                badge.textContent = '';
+                return;
+            }
+            badge.classList.remove('hidden');
+            if (modelInfo.key === 'live-1') {
+                badge.className = 'text-[10px] px-2 py-0.5 rounded-full font-bold border shadow-xs bg-emerald-100 text-emerald-800 border-emerald-300';
+                badge.textContent = '🟢 Live 1 稼働中';
+            } else if (modelInfo.isFallback) {
+                badge.className = 'text-[10px] px-2 py-0.5 rounded-full font-bold border shadow-xs bg-amber-100 text-amber-800 border-amber-300';
+                badge.textContent = '🛡️ 3.5 Live (自動退避中)';
+            } else {
+                badge.className = 'text-[10px] px-2 py-0.5 rounded-full font-bold border shadow-xs bg-indigo-100 text-indigo-800 border-indigo-300';
+                badge.textContent = '🔵 3.5 Live 稼働中';
+            }
+        }
+
         // 音声認識エンジン切替のイベント設定
         function setupAsrEngineControls() {
             const radios = document.querySelectorAll('input[name="asrEngineRadio"]');
+            const liveModelSelect = document.getElementById('liveAsrModelSelect');
+
+            const syncLiveModelSelectState = () => {
+                if (!liveModelSelect) return;
+                const isLiveMode = (selectedAsrEngine === 'gemini-live');
+                liveModelSelect.disabled = !isLiveMode;
+                liveModelSelect.classList.toggle('opacity-50', !isLiveMode);
+                liveModelSelect.classList.toggle('cursor-not-allowed', !isLiveMode);
+            };
+
+            if (liveModelSelect) {
+                liveModelSelect.value = selectedLiveAsrModelMode;
+                liveModelSelect.addEventListener('change', (e) => {
+                    const newMode = e.target.value;
+                    if (newMode === 'auto' || newMode === 'live-1' || newMode === '3.5-live') {
+                        selectedLiveAsrModelMode = newMode;
+                        safeLocalStorageSet('lds_live_asr_model_mode', newMode);
+                        // ユーザーが明示的に auto / live-1 を選び直した場合はサーキットブレーカーを解除して即時再試行を許可
+                        if (newMode === 'auto' || newMode === 'live-1') {
+                            live1CooldownUntil = 0;
+                        }
+                        console.log(`[ASR] Live model mode switched to: ${selectedLiveAsrModelMode}`);
+                        if (selectedAsrEngine === 'gemini-live' && isLiveTranscribing && !isRefreshingLiveWs) {
+                            refreshGeminiLiveSession('MODEL_CHANGE');
+                        }
+                    }
+                });
+            }
+
             radios.forEach(radio => {
                 if (radio.value === selectedAsrEngine) radio.checked = true;
                 radio.addEventListener('change', (e) => {
@@ -5752,11 +5837,14 @@ function isIncompletePhrase(text) {
                             }
                             selectedAsrEngine = newEngine;
                             safeLocalStorageSet('lds_asr_engine', newEngine);
+                            syncLiveModelSelectState();
                             console.log(`[ASR] Engine switched to: ${selectedAsrEngine}`);
                         }
                     }
                 });
             });
+
+            syncLiveModelSelectState();
         }
 
         // ==================== 初期化 ====================
@@ -7325,7 +7413,8 @@ function isIncompletePhrase(text) {
                         `・平均AI応答速度: ${avgLatency} ms\n` +
                         `・APIレート制限(429)検知: ${aiStats.rateLimitedCount || 0} 回\n` +
                         `・タイムアウト/エラー: ${aiStats.aiTimeouts} / ${aiStats.aiErrors} 件\n` +
-                        `・Live API 再接続回数: 計 ${totalReconnects} 回 (アーメン計画: ${liveReconnectStats.amenCount}回, 寿命予防: ${liveReconnectStats.proactiveCount || 0}回, 沈黙予防: ${liveReconnectStats.silenceCount}回, 突発復旧: ${liveReconnectStats.unexpectedCount}回)\n` +
+                        `・Live API 再接続回数: 計 ${totalReconnects} 回 (アーメン計画: ${liveReconnectStats.amenCount}回, 寿命予防: ${liveReconnectStats.proactiveCount || 0}回, 沈黙予防: ${liveReconnectStats.silenceCount}回, 突発復旧/切替: ${liveReconnectStats.unexpectedCount}回)\n` +
+                        `・Live API 認識モデル設定: モード=${selectedLiveAsrModelMode} / 現在稼働=${activeLiveAsrModelInfo ? `${activeLiveAsrModelInfo.label}${activeLiveAsrModelInfo.isFallback ? ' (自動退避)' : ''}` : '停止中または未接続'}\n` +
                         `・Live セッション切替平均速度: ${avgReconnectMs} ms\n` +
                         `・セッション稼働時間: 約 ${elapsedMins} 分\n` +
                         `==================================================\n` +
@@ -7335,8 +7424,10 @@ function isIncompletePhrase(text) {
                             : liveReconnectEvents.map(e => {
                                 const reasonDesc = e.reason === 'AMEN' ? 'アーメン検知による計画的再接続' :
                                                    e.reason === 'PROACTIVE_AGE_REFRESH' ? '8.5〜9分到達による予防的セッション更新' :
+                                                   e.reason === 'MODEL_CHANGE' ? 'Liveモデル手動切替によるシームレス再接続' :
+                                                   e.reason === 'LIVE1_FALLBACK' ? 'Live 1制限/エラー検知による3.5 Live自動退避' :
                                                    (e.reason === 'SILENCE_KEEPALIVE' ? '沈黙3分経過による予防的キープアライブ' : '突発切断による自動復旧');
-                                return `[${e.time}] 理由: ${e.reason}（${reasonDesc}）\n` +
+                                return `[${e.time}] 理由: ${e.reason}（${reasonDesc}）${e.model ? ` [モデル: ${e.model}]` : ''}\n` +
                                        `  └─ 結果: ${e.success ? `✅ 成功 (${e.latencyMs}ms)` : `❌ 失敗 (${e.errorMsg || '接続エラー'})`}\n`;
                               }).join('') + '\n') +
                         `==================================================\n` +
@@ -12795,12 +12886,35 @@ ${fullText}`;
             }
         }
 
-        // Gemini 3.5 Transcribe Live WebSocket 接続確立 & イベントバインドヘルパー
-        async function createLiveWebSocket() {
+        // ステップ3.49: 選択モードとサーキットブレーカー状態に応じた Live ASR 接続候補リストを生成
+        function getLiveAsrCandidateList(mode = selectedLiveAsrModelMode, now = Date.now()) {
+            if (mode === 'live-1') {
+                return [{ ...LIVE_ASR_MODELS.live1, isFallback: false }];
+            }
+            if (mode === '3.5-live') {
+                return [{ ...LIVE_ASR_MODELS.live35, isFallback: false }];
+            }
+            // auto モード: 通常は Live 1 優先 ➔ 3.5 Live 自動退避（10分クールダウン中は 3.5 Live 先行）
+            if (live1CooldownUntil > now) {
+                return [
+                    { ...LIVE_ASR_MODELS.live35, isFallback: true },
+                    { ...LIVE_ASR_MODELS.live1, isFallback: false }
+                ];
+            }
+            return [
+                { ...LIVE_ASR_MODELS.live1, isFallback: false },
+                { ...LIVE_ASR_MODELS.live35, isFallback: true }
+            ];
+        }
+
+        // ステップ3.49: 単一モデル候補に対する WebSocket ハンドシェイク確立（接続拒否/切断・APIエラーの即時検知対応）
+        async function openSingleLiveWebSocket(candidate) {
             if (!geminiApiKey) throw new Error('APIキーが未設定です');
-            const wsUrl = `wss://generativelanguage.googleapis.com/ws/google.ai.generativelanguage.v1alpha.GenerativeService.BidiGenerateContent?key=${encodeURIComponent(geminiApiKey.trim())}`;
+            const apiVersion = candidate.apiVersion || 'v1beta';
+            const wsUrl = `wss://generativelanguage.googleapis.com/ws/google.ai.generativelanguage.${apiVersion}.GenerativeService.BidiGenerateContent?key=${encodeURIComponent(geminiApiKey.trim())}`;
             const ws = new WebSocket(wsUrl);
             ws._isSetupComplete = false;
+            ws._liveModelInfo = candidate;
 
             await new Promise((resolve, reject) => {
                 let settled = false;
@@ -12823,7 +12937,7 @@ ${fullText}`;
 
                 const timeoutId = setTimeout(() => {
                     try { ws.close(); } catch(e){}
-                    finishReject(new Error('Gemini Live 接続タイムアウト (10秒)'));
+                    finishReject(new Error(`${candidate.shortLabel} 接続タイムアウト (10秒)`));
                 }, 10000);
 
                 ws._resolveSetupComplete = finishResolve;
@@ -12839,7 +12953,7 @@ ${fullText}`;
                         : CHURCH_CUSTOM_VOCABULARY;
                     const setupMessage = {
                         setup: {
-                            model: 'models/gemini-3.5-transcribe-live',
+                            model: candidate.model,
                             generationConfig: {
                                 responseModalities: ["TEXT"]
                             },
@@ -12851,15 +12965,27 @@ ${fullText}`;
                     };
                     ws.send(JSON.stringify(setupMessage));
                     liveSessionOpenedAt = Date.now();
-                    // setupComplete 応答が遅れた場合でも2秒上限でハングを防止
+                    ws._openedAt = liveSessionOpenedAt;
+                    // setupComplete 応答が遅れた場合でもソケットがOPEN状態のままなら2.5秒上限で通過（CLOSEDなら拒否）
                     setupFallbackTimer = setTimeout(() => {
-                        ws._isSetupComplete = true;
-                        finishResolve();
-                    }, 2000);
+                        if (ws.readyState === 1) {
+                            ws._isSetupComplete = true;
+                            finishResolve();
+                        } else {
+                            finishReject(new Error(`${candidate.shortLabel} ハンドシェイク未完了で切断 (readyState:${ws.readyState})`));
+                        }
+                    }, 2500);
                 };
 
                 ws.onerror = () => {
-                    finishReject(new Error('WebSocket 通信エラー'));
+                    finishReject(new Error(`${candidate.shortLabel} WebSocket 通信エラー`));
+                };
+
+                // ハンドシェイク中の拒否切断（1007引数エラー / 1008クォータ・モデル未対応 / 1011サーバーエラー等）を即時検知
+                ws.onclose = (event) => {
+                    const code = event ? event.code : 'unknown';
+                    const reason = (event && event.reason) ? `, ${event.reason}` : '';
+                    finishReject(new Error(`${candidate.shortLabel} セットアップ切断 (code:${code}${reason})`));
                 };
 
                 ws.onmessage = async (event) => {
@@ -12871,11 +12997,24 @@ ${fullText}`;
                     }
                     if (!data) return;
 
+                    // APIエラー応答を検知した場合はハンドシェイク中なら即座にフォールバックへ回す
+                    if (data.error) {
+                        const errDetail = data.error.message || JSON.stringify(data.error);
+                        console.warn(`[Gemini Live / ${candidate.shortLabel}] API error frame:`, errDetail);
+                        if (!settled) {
+                            try { ws.close(); } catch(e){}
+                            finishReject(new Error(`${candidate.shortLabel} APIエラー: ${errDetail}`));
+                        }
+                        return;
+                    }
+
                     if (data.setupComplete) {
                         ws._isSetupComplete = true;
-                        console.log('[Gemini 3.5 Live] Setup complete! Ready for audio.');
+                        console.log(`[Gemini Live / ${candidate.shortLabel}] Setup complete! Ready for audio.`);
                         if (interimText && (!interimText.textContent || interimText.textContent.includes('接続中') || interimText.textContent.includes('リフレッシュ'))) {
-                            interimText.textContent = '⚡ 音声認識中 (話してください)...';
+                            interimText.textContent = candidate.isFallback
+                                ? `🛡️ ${candidate.shortLabel} (自動退避) で音声認識中 (話してください)...`
+                                : `⚡ ${candidate.shortLabel} で音声認識中 (話してください)...`;
                         }
                         if (typeof ws._resolveSetupComplete === 'function') {
                             ws._resolveSetupComplete();
@@ -12890,29 +13029,48 @@ ${fullText}`;
                         // 1. リアルタイム未確定ストリーム（interimInputTranscription / interim_input_transcription）
                         const interimObj = sc.interimInputTranscription || sc.interim_input_transcription || sc.interimAudioTranscription || sc.interim_audio_transcription;
                         if (interimObj && typeof interimObj.text === 'string' && interimObj.text) {
+                            liveSessionTranscriptCount++;
                             handleLiveTranscribeInterim(interimObj.text);
                         }
 
                         // 2. 確定ストリーム（inputTranscription / input_transcription）
                         const finalObj = sc.inputTranscription || sc.inputAudioTranscription || sc.input_transcription || sc.input_audio_transcription;
                         if (finalObj && typeof finalObj.text === 'string' && finalObj.text) {
-                            console.log(`[Gemini 3.5 Live] 📥 Google ASR確定テキスト受信 (${finalObj.text.length}文字): "${finalObj.text.slice(0, 30)}..."`);
+                            liveSessionTranscriptCount++;
+                            console.log(`[Gemini Live / ${candidate.shortLabel}] 📥 Google ASR確定テキスト受信 (${finalObj.text.length}文字): "${finalObj.text.slice(0, 30)}..."`);
                             handleLiveTranscribeFinal(finalObj.text);
                         }
                     } catch (msgErr) {
-                        console.error('[Gemini 3.5 Live] ws.onmessage 処理エラー:', msgErr);
+                        console.error(`[Gemini Live / ${candidate.shortLabel}] ws.onmessage 処理エラー:`, msgErr);
                     }
                 };
             });
 
+            // 確立後は通常稼働時の自動復旧＋早期クォータ切断サーキットブレーカー監視へ切替
+            liveSessionTranscriptCount = 0;
             ws.onclose = (event) => {
-                console.warn(`[Gemini 3.5 Live] WebSocket closed: ${event.code}`);
+                const code = event ? event.code : 'unknown';
+                console.warn(`[Gemini Live / ${candidate.shortLabel}] WebSocket closed: ${code}`);
                 // 計画的リフレッシュ中の切断イベントは無視
                 if (isRefreshingLiveWs) return;
 
-                // 意図しない突発切断が発生した場合、マイクが稼働中なら1秒後に自律復旧
                 if (isLiveTranscribing) {
-                    console.warn('[Gemini 3.5 Live] ⚠️ 予期せぬ切断を検知しました。1秒後に自動復旧を試行します...');
+                    const sessionDurationMs = Date.now() - (ws._openedAt || liveSessionOpenedAt || Date.now());
+                    const isQuotaOrPolicyClose = (code === 1007 || code === 1008 || code === 1011);
+                    const isEarlyZeroTranscriptDrop = (sessionDurationMs < 5000 && liveSessionTranscriptCount === 0 && code !== 1000);
+
+                    if (candidate.key === 'live-1' && selectedLiveAsrModelMode === 'auto' && (isQuotaOrPolicyClose || isEarlyZeroTranscriptDrop)) {
+                        live1CooldownUntil = Date.now() + LIVE1_CIRCUIT_BREAKER_MS;
+                        console.warn(`[Gemini Live] 🛡️ Live 1 稼働直後の制限/エラー切断を検知 (code:${code}, ${sessionDurationMs}ms)。10分間クールダウンし 3.5 Live へ即時自動退避します。`);
+                        setTimeout(() => {
+                            if (isLiveTranscribing && !isRefreshingLiveWs) {
+                                refreshGeminiLiveSession('LIVE1_FALLBACK');
+                            }
+                        }, 300);
+                        return;
+                    }
+
+                    console.warn(`[Gemini Live / ${candidate.shortLabel}] ⚠️ 予期せぬ切断を検知しました。1秒後に自動復旧を試行します...`);
                     setTimeout(() => {
                         if (isLiveTranscribing && !isRefreshingLiveWs) {
                             refreshGeminiLiveSession('UNEXPECTED_CLOSE');
@@ -12922,6 +13080,38 @@ ${fullText}`;
             };
 
             return ws;
+        }
+
+        // Gemini Transcribe Live WebSocket 接続確立（Live 1 優先 ➔ 3.5 Live 自動フォールバック）
+        async function createLiveWebSocket() {
+            if (!geminiApiKey) throw new Error('APIキーが未設定です');
+            const candidates = getLiveAsrCandidateList(selectedLiveAsrModelMode);
+            let lastError = null;
+            let live1FailureMsg = null;
+
+            for (const candidate of candidates) {
+                try {
+                    const ws = await openSingleLiveWebSocket(candidate);
+                    activeLiveAsrModelInfo = candidate;
+                    updateActiveLiveModelUI(candidate);
+                    if (candidate.isFallback && live1FailureMsg) {
+                        logLiveReconnectEvent('LIVE1_FALLBACK', 0, true, live1FailureMsg);
+                    }
+                    return ws;
+                } catch (err) {
+                    lastError = err;
+                    console.warn(`[Gemini Live] ⚠️ ${candidate.shortLabel} (${candidate.apiVersion}) 接続失敗:`, err.message);
+                    if (candidate.key === 'live-1' && selectedLiveAsrModelMode === 'auto') {
+                        live1FailureMsg = err.message;
+                        live1CooldownUntil = Date.now() + LIVE1_CIRCUIT_BREAKER_MS;
+                        console.warn('[Gemini Live] 🛡️ 3.5 Live へ即時フォールバックします（Live 1 は10分間クールダウン）');
+                    }
+                }
+            }
+
+            activeLiveAsrModelInfo = null;
+            updateActiveLiveModelUI(null);
+            throw (lastError || new Error('Gemini Live 接続に失敗しました'));
         }
 
         // Gemini 3.5 Transcribe Live セッションのシームレス再接続（リフレッシュ）
@@ -12983,10 +13173,11 @@ ${fullText}`;
                 // 画面上のステータスに短時間だけシームレス再接続完了を表示
                 if (speechStatus) {
                     const prevStatusText = speechStatus.textContent;
-                    speechStatus.textContent = `⚡ Live接続リフレッシュ完了 (${latencyMs}ms)`;
+                    const activeLabel = activeLiveAsrModelInfo ? activeLiveAsrModelInfo.shortLabel : 'Gemini Live';
+                    speechStatus.textContent = `⚡ ${activeLabel} 接続切替完了 (${latencyMs}ms)`;
                     setTimeout(() => {
-                        if (isLiveTranscribing && speechStatus.textContent.includes('リフレッシュ完了')) {
-                            speechStatus.textContent = prevStatusText || 'Gemini 3.5 Live 認識中';
+                        if (isLiveTranscribing && speechStatus.textContent.includes('接続切替完了')) {
+                            speechStatus.textContent = prevStatusText || `${activeLabel} 認識中`;
                         }
                     }, 2000);
                 }
@@ -13053,7 +13244,8 @@ ${fullText}`;
                     liveSentenceDispatchTimer = null;
                 }
                 lastLiveSpeechTimestamp = Date.now();
-                if (interimText) interimText.textContent = '⚡ Gemini 3.5 Transcribe Live 接続中...';
+                const firstCandidate = getLiveAsrCandidateList(selectedLiveAsrModelMode)[0];
+                if (interimText) interimText.textContent = `⚡ ${firstCandidate ? firstCandidate.label : 'Gemini Transcribe Live'} 接続中...`;
 
                 // 待機用レベルモニターのストリームとAudioContextを完全に停止（二重起動による排他ロック・リサンプリング干渉防止）
                 stopAudioLevelMonitor();
@@ -13203,17 +13395,19 @@ ${fullText}`;
 
                 return true;
             } catch (err) {
-                console.error('[Gemini 3.5 Live] Start failed:', err);
-                alert(`⚡ Gemini 3.5 Live 起動失敗: ${err.message}\nAPIキーまたはネットワーク接続をご確認ください。`);
+                console.error('[Gemini Live] Start failed:', err);
+                alert(`⚡ Gemini Live 起動失敗: ${err.message}\nAPIキーまたはネットワーク接続をご確認ください。`);
                 stopGeminiLiveTranscribe();
                 return false;
             }
         }
 
-        // Gemini 3.5 Transcribe Live 停止
+        // Gemini Transcribe Live 停止
         function stopGeminiLiveTranscribe() {
             isLiveTranscribing = false;
             isRefreshingLiveWs = false;
+            activeLiveAsrModelInfo = null;
+            updateActiveLiveModelUI(null);
             notifyHostActivity('idle');
 
             if (liveKeepAliveInterval) {
