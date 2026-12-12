@@ -4562,6 +4562,7 @@ function isCodeOrWebHallucination(text) {
     if (/^\s*\/\/\s*\d*\.?\s*[A-Za-z_]/.test(t)) return true;
     if (/\$\s*O\s*\([^)]+\)\s*\$/i.test(t)) return true;
     if (/\}\s*\}/.test(t) || /\{\s*\{/.test(t)) return true;
+    if (/^\s*(?:[\*\-]\s+\*\*|#{1,6}\s+\*\*)/.test(t)) return true;
     return false;
 }
 
@@ -12656,6 +12657,17 @@ ${fullText}`;
             }
         }
 
+        // ステップ3.52: interim 先行切断の安全判定（文末「でした/です/いた」や接続「が、」の途中分断を完全防止）
+        function isSafeInterimSplitPoint(uncommitted, splitPos) {
+            if (!uncommitted || splitPos <= 8 || splitPos >= uncommitted.length) return false;
+            const remainder = uncommitted.slice(splitPos).trim();
+            // 成長中の末尾ギリギリ（「ありません」＋「で」等）での先走り切断を防ぎ、後続が6文字以上確定している場合のみ許可
+            if (remainder.length < 6) return false;
+            // 後続が語尾・接続助詞の続き（「でした」「です」「ました」「いた」「が、」「けれど」等）なら切断しない
+            if (/^(?:でし|です|まし|た|いた|てい|が|けれ|けど|のに|から|ので|と|ね|よ|か|、|。)/.test(remainder)) return false;
+            return true;
+        }
+
         // 【第1層】届いたリアルタイム仮テキスト（interimInputTranscription）からの低遅延先行切り出し
         function handleLiveTranscribeInterim(text) {
             if (!text || !text.trim()) return;
@@ -12709,7 +12721,7 @@ ${fullText}`;
 
             if (uncommitted.length >= 25 || elapsed >= 4500) {
                 const splitIdx = (typeof findSmartSplitIndex === 'function') ? findSmartSplitIndex(uncommitted, false) : -1;
-                if (splitIdx > 8 && splitIdx < uncommitted.length) {
+                if (isSafeInterimSplitPoint(uncommitted, splitIdx)) {
                     const sentence = uncommitted.slice(0, splitIdx).trim();
                     if (sentence && sentence.length >= 2) {
                         const isDup = isRewoundOrMergedDuplicate(sentence, liveCommittedChunks);
@@ -12727,26 +12739,28 @@ ${fullText}`;
                     }
                 }
 
-                // 接続助詞・助動詞での切り出し
-                const endingMatch = uncommitted.slice(8).search(/(?:あります|ありません|なります|なりません|でしょうか|でした|ました|ですが|ですので|だから|けれど|そして|また|祈ります|証します|アーメン)(?=[一-龠ぁ-んァ-ヶ\s]|$)/);
+                // 接続助詞・助動詞での切り出し（末尾ギリギリでの切断を禁止し、後続6文字以上＋語尾/接続の続きでない位置のみ許可）
+                const endingMatch = uncommitted.slice(8).search(/(?:あります|ありません|なります|なりません|でしょうか|でした|ました|ですが|ですので|だから|けれど|そして|また|祈ります|証します|アーメン)(?=[一-龠ぁ-んァ-ヶ\s])/);
                 if (endingMatch !== -1) {
                     const m = uncommitted.slice(8).match(/(?:あります|ありません|なります|なりません|でしょうか|でした|ました|ですが|ですので|だから|けれど|そして|また|祈ります|証します|アーメン)/);
                     const matchLen = m ? m[0].length : 2;
                     const splitPos = 8 + endingMatch + matchLen;
-                    const sentence = uncommitted.slice(0, splitPos).trim();
-                    if (sentence && sentence.length >= 2) {
-                        const isDup = isRewoundOrMergedDuplicate(sentence, liveCommittedChunks);
-                        liveCommittedChunks.push(sentence);
-                        if (liveCommittedChunks.length > 150) liveCommittedChunks.shift();
-                        liveInterimLastCommitTime = now;
+                    if (isSafeInterimSplitPoint(uncommitted, splitPos)) {
+                        const sentence = uncommitted.slice(0, splitPos).trim();
+                        if (sentence && sentence.length >= 2) {
+                            const isDup = isRewoundOrMergedDuplicate(sentence, liveCommittedChunks);
+                            liveCommittedChunks.push(sentence);
+                            if (liveCommittedChunks.length > 150) liveCommittedChunks.shift();
+                            liveInterimLastCommitTime = now;
 
-                        if (isDup) {
-                            console.log(`[Gemini 3.5 Live] 🛡️ Interim文末過去文再送ガード（先行重複抑制）: "${sentence.slice(0, 30)}..."`);
-                        } else {
-                            console.log(`[Gemini 3.5 Live] ⚡ Interim文末先行コミット: "${sentence.slice(0, 30)}..."`);
-                            enqueueLiveSentenceOrDispatch(sentence, true);
+                            if (isDup) {
+                                console.log(`[Gemini 3.5 Live] 🛡️ Interim文末過去文再送ガード（先行重複抑制）: "${sentence.slice(0, 30)}..."`);
+                            } else {
+                                console.log(`[Gemini 3.5 Live] ⚡ Interim文末先行コミット: "${sentence.slice(0, 30)}..."`);
+                                enqueueLiveSentenceOrDispatch(sentence, true);
+                            }
+                            return;
                         }
-                        return;
                     }
                 }
             }
@@ -13638,11 +13652,17 @@ ${fullText}`;
                     isIncompletePhrase(batchBuffer[batchBuffer.length - 1].rawChunk) ||
                     /[、，,]$/.test((batchBuffer[batchBuffer.length - 1].rawChunk || '').trim())
                 );
+                // ステップ3.52: 直前バッファが句点なしで未完結の状態で語尾チャンク（「でした。」「いた。」等）が届いた場合は捨てずに自動連結救済する
+                const isLastWithoutPunct = batchBuffer.length > 0 && !/[。！？?!]$/.test((batchBuffer[batchBuffer.length - 1].rawChunk || '').trim());
+                const canAttachTrailingTail = isLastWithoutPunct && (
+                    isPureTrailingFragment ||
+                    /^(?:いた|いました|しました|をした|をしました|だった|でした|です|ます|ました|ません|なかった|ない)$/.test(strippedContent)
+                );
                 const isTinyNoise = strippedContent.length === 0 ||
                     (strippedContent.length <= 2 && !isMeaningfulShortReply) ||
                     isPureTrailingFragment ||
                     (trimmedRaw.length <= 3 && !/[。！？.!?]/.test(trimmedRaw));
-                if (isTinyNoise && (strippedContent.length === 0 || !hasIncompletePendingLast)) {
+                if (isTinyNoise && (strippedContent.length === 0 || (!hasIncompletePendingLast && !canAttachTrailingTail))) {
                     console.log(`[Host] 🔇 極小ノイズ/語尾断片（${trimmedRaw}）を保留（単独配信を抑制）`);
                     return;
                 }
@@ -13660,18 +13680,24 @@ ${fullText}`;
                     /^(アーメン|あーめん|amen|おはようございます|ありがとうございます|感謝いたします|感謝します|証します)/.test(normChunk);
                 const windowMs = isShortPhrase ? 4000 : 300000; // 短文・定型句は4秒、通常文は同一話者区間（5分間）
 
-                // 15秒以内の直前文エコー抑制（ステップ3.43 末尾一致 3〜12文字 ＋ ステップ3.51 文中完全包含 3〜8文字）
-                // 例: 「〜クリスマスイブの集まりを〜」直後の「イブの集まり。」や「〜理解できない方法で〜」直後の「理解できな。」を0ms吸収
+                // 15秒以内の直前文エコー抑制（ステップ3.43 末尾一致 3〜12文字 ＋ ステップ3.52 厳格限定: 直前1文・5秒以内の明らかな途中切れ断片のみ文中包含吸収）
+                // ※「クリスマス」等のテーマ名詞や完結した短い文は絶対に誤カットしない
                 const isStandaloneFormula = /^(アーメン|あーめん|amen|ありがとうございます|感謝いたします|感謝します|お祈りします|証します|イエスキリストの御名によりアーメン)$/.test(normChunk);
-                if (!isStandaloneFormula && !isMeaningfulShortReply && normChunk.length >= 3 && normChunk.length <= 12 && recentBatchInputHistory.length > 0) {
+                const isObviousTruncatedStem = /(?:っ|できな|なかっ|に従|なぐさ)$/.test(normChunk);
+                if (!isStandaloneFormula && !isMeaningfulShortReply && !canAttachTrailingTail && normChunk.length >= 3 && normChunk.length <= 12 && recentBatchInputHistory.length > 0) {
                     const recentTailCheck = recentBatchInputHistory.slice(-3);
-                    const isShortEcho = recentTailCheck.some(h =>
-                        (now - h.time <= 15000) &&
-                        h.norm.length >= normChunk.length + 4 &&
-                        (h.norm.endsWith(normChunk) || (normChunk.length <= 8 && h.norm.includes(normChunk)))
-                    );
+                    const isShortEcho = recentTailCheck.some((h, idx) => {
+                        const age = now - h.time;
+                        if (age > 15000 || h.norm.length < normChunk.length + 4) return false;
+                        if (h.norm.endsWith(normChunk)) return true;
+                        const isImmediatelyPrev = (idx === recentTailCheck.length - 1);
+                        if (isImmediatelyPrev && age <= 5000 && normChunk.length <= 7 && isObviousTruncatedStem && h.norm.includes(normChunk)) {
+                            return true;
+                        }
+                        return false;
+                    });
                     if (isShortEcho) {
-                        console.log(`[重複ガード] 直前文の残余・文中ショートエコーを抑制: "${normChunk}"`);
+                        console.log(`[重複ガード] 直前文の残余・途中切れエコーを抑制: "${normChunk}"`);
                         return;
                     }
                 }
@@ -13724,12 +13750,12 @@ ${fullText}`;
                 }
                 recentBatchInputHistory.push({ norm: normChunk, time: now });
 
-                // 【スマートアペンド: 未完フレーズの先行カード連結更新】
-                // 直前のアイテムが未完フレーズ（読点・助詞止め等）の場合、新規カードを発行せず先行カードをその場追記更新する
+                // 【スマートアペンド: 未完フレーズの先行カード連結更新 ＆ 句点なし末尾への語尾救済連結】
+                // 直前のアイテムが未完フレーズ（読点・助詞止め等）または句点なし末尾に語尾が届いた場合、新規カードを発行せず先行カードをその場追記更新する
                 if (batchBuffer.length > 0) {
                     const lastItem = batchBuffer[batchBuffer.length - 1];
                     const isLastIncomplete = isIncompletePhrase(lastItem.rawChunk) || /[、，,]$/.test(lastItem.rawChunk.trim());
-                    if (isLastIncomplete) {
+                    if (isLastIncomplete || canAttachTrailingTail) {
                         const needsSpace = /[a-zA-Z0-9]$/.test(lastItem.rawChunk) && /^[a-zA-Z0-9]/.test(trimmedRaw);
                         const combinedRaw = lastItem.rawChunk + (needsSpace ? ' ' : '') + trimmedRaw;
                         const combinedPreCorrected = fixScriptureReferences(replaceChurchTerms(combinedRaw));
