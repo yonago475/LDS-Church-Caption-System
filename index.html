@@ -4563,6 +4563,7 @@ function isCodeOrWebHallucination(text) {
     if (/\$\s*O\s*\([^)]+\)\s*\$/i.test(t)) return true;
     if (/\}\s*\}/.test(t) || /\{\s*\{/.test(t)) return true;
     if (/^\s*(?:[\*\-]\s+\*\*|#{1,6}\s+\*\*)/.test(t)) return true;
+    if (/^\s*\*\s*["'「『]?[^*\n]{2,}\*/.test(t)) return true;
     return false;
 }
 
@@ -9388,8 +9389,8 @@ function isIncompletePhrase(text) {
 
 
 
-            // 全体タイムアウト（接続テスト時は45秒、本番バッチは最大32秒。個別8.5秒のフォールバックを複数回許容）
-            const overallTimeoutMs = isTest ? 45000 : Math.min(22000 + (items.length - 1) * 3000, 32000);
+            // 全体タイムアウト（接続テスト時は45秒、本番バッチは最大15秒。最大3モデル×5秒以内に収めて混雑時の30秒フリーズを防止）
+            const overallTimeoutMs = isTest ? 45000 : Math.min(13000 + (items.length - 1) * 1000, 15000);
             const overallController = new AbortController();
             const overallTimeoutId = setTimeout(() => {
                 overallController.abort(new Error(`通信タイムアウト (${overallTimeoutMs / 1000}秒)`));
@@ -9463,6 +9464,10 @@ function isIncompletePhrase(text) {
                 }
             }
             candidateModels = Array.from(new Set(candidateModels));
+            // ステップ3.53: 本番バッチでは高負荷時の全モデル総当たり（最大30秒待ち）を防ぐため上位最大3モデルに制限
+            if (!isTest && candidateModels.length > 3) {
+                candidateModels = candidateModels.slice(0, 3);
+            }
 
 
 
@@ -11622,13 +11627,27 @@ ${fullText}`;
                 }
             }
 
-            // 4. 全体テキストプールに対する高包含率（過去テキストのパッチワーク・再構成）の検知
-            if (normS.length >= 14) {
-                const poolChunks = committedChunks.slice(-50);
+            // 4. 直近12文プールに対する連続4文字（4-gram）高包含率（過去長文パッチワーク再構成）の検知
+            // ステップ3.53: 過去50文の2文字Bi-gram寄せ集めによる正当な新文誤削除を根絶するため、
+            // 28文字以上の長文かつ直近12文以内に4-gramが88%以上連続一致する本物の巻き戻り再構成のみを遮断する
+            if (normS.length >= 28) {
+                const poolChunks = committedChunks.slice(-12);
                 const corpus = poolChunks.join('').replace(/[\s\u3000、。！？!?,.]+/g, '').toLowerCase();
-                const cov = calculateBigramCoverage(normS, corpus);
-                if (cov >= 0.85) {
-                    return true;
+                if (corpus.length >= 28) {
+                    const corpus4Grams = new Set();
+                    for (let i = 0; i <= corpus.length - 4; i++) {
+                        corpus4Grams.add(corpus.substring(i, i + 4));
+                    }
+                    let hit4 = 0;
+                    const total4 = normS.length - 3;
+                    for (let i = 0; i < total4; i++) {
+                        if (corpus4Grams.has(normS.substring(i, i + 4))) {
+                            hit4++;
+                        }
+                    }
+                    if (total4 > 0 && (hit4 / total4) >= 0.88) {
+                        return true;
+                    }
                 }
             }
 
