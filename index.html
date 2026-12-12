@@ -1437,6 +1437,8 @@
             "クリスマスの精霊": "クリスマスの精霊",
             "クリスマスの聖霊": "クリスマスの精霊",
             "あれものに贈り物": "ある者に贈り物",
+            // --- 2026/12/12 テストログ分析に基づく安全プリセット（ステップ3.51） ---
+            "死がおられる": "主がおられる",
 
             // --- 2026/09/01 手動修正ログ分析に基づく新用語プリセット ---
 
@@ -4544,6 +4546,23 @@ function lookupLocalShortPhraseTranslation(text, activeExtraLangs = []) {
 function shouldRouteShortBatchToGemini({ activeRpmCount, isIn429Cooldown = false, maxRelaxedRpm = 9 } = {}) {
     if (isIn429Cooldown) return false;
     return Number(activeRpmCount || 0) <= maxRelaxedRpm;
+}
+
+// ステップ3.51: Live 1 等の長時間セッション時に稀に出現するコード・HTML・URL・数式ハルシネーションを0ms検知
+function isCodeOrWebHallucination(text) {
+    if (!text || typeof text !== 'string') return false;
+    const t = text.trim();
+    if (!t) return false;
+    if (/```/.test(t)) return true;
+    if (/<\/?(?:a|div|span|script|style|html|body|head|img|br|p|ul|li|table|tr|td|input|form|button|meta|link)\b[^>]*>?/i.test(t)) return true;
+    if (/\bhref\s*=\s*["']?/i.test(t)) return true;
+    if (/https?:\/\//i.test(t)) return true;
+    if (/\bwww\.[a-z0-9-]+(?:\.[a-z]{2,})?/i.test(t)) return true;
+    if (/(?:^|[\s/"'(])(?:com|org|net|jp|gov|edu|io)\/[a-z0-9_?=&/%-]+/i.test(t)) return true;
+    if (/^\s*\/\/\s*\d*\.?\s*[A-Za-z_]/.test(t)) return true;
+    if (/\$\s*O\s*\([^)]+\)\s*\$/i.test(t)) return true;
+    if (/\}\s*\}/.test(t) || /\{\s*\{/.test(t)) return true;
+    return false;
 }
 
 /**
@@ -12918,6 +12937,16 @@ ${fullText}`;
             ];
         }
 
+        // ステップ3.51: モデル別の予防的セッション更新しきい値
+        // Live 1 は約6.5〜7分以降にコンテキスト劣化による幻覚が起きやすく切替も約200msと超高速なため5分周期で先回り更新
+        // 3.5 Live は従来の実績ある8分30秒/9分15秒を維持
+        function getLiveProactiveRefreshThresholds(modelInfo = activeLiveAsrModelInfo) {
+            if (modelInfo && modelInfo.key === 'live-1') {
+                return { softMs: 285000, hardMs: 315000 }; // 4分45秒（息継ぎ時）/ 5分15秒（強制）
+            }
+            return { softMs: 510000, hardMs: 555000 }; // 8分30秒（息継ぎ時）/ 9分15秒（強制）
+        }
+
         // ステップ3.49: 単一モデル候補に対する WebSocket ハンドシェイク確立（接続拒否/切断・APIエラーの即時検知対応）
         async function openSingleLiveWebSocket(candidate) {
             if (!geminiApiKey) throw new Error('APIキーが未設定です');
@@ -13343,13 +13372,18 @@ ${fullText}`;
                         }
                     }
 
-                    // 約9分51秒のサーバー側強制切断（UNEXPECTED_CLOSE）を先回り回避する計画ローテーション
-                    // 開始8分30秒（510秒）以降の最初の息継ぎポーズ（>=350ms）、または安全限界9分15秒（555秒）で切替
+                    // ステップ3.51: モデル別の計画ローテーション（Live 1は4分45秒〜5分15秒でコンテキスト劣化・幻覚を先回り回避、3.5 Liveは8分30秒〜9分15秒）
                     const sessionAgeMs = liveSessionOpenedAt ? (Date.now() - liveSessionOpenedAt) : 0;
-                    if (!isRefreshingLiveWs && ((sessionAgeMs >= 510000 && liveSilenceDurationMs >= 350) || sessionAgeMs >= 555000)) {
-                        console.log(`[Gemini 3.5 Live] ⏱️ セッション経過 ${Math.round(sessionAgeMs / 1000)}秒到達。強制切断前に計画ローテーションを実行します。`);
+                    const refreshThresholds = getLiveProactiveRefreshThresholds(activeLiveAsrModelInfo);
+                    if (!isRefreshingLiveWs && ((sessionAgeMs >= refreshThresholds.softMs && liveSilenceDurationMs >= 350) || sessionAgeMs >= refreshThresholds.hardMs)) {
+                        const activeShort = activeLiveAsrModelInfo ? activeLiveAsrModelInfo.shortLabel : 'Gemini Live';
+                        const elapsedSec = Math.round(sessionAgeMs / 1000);
+                        const refreshDetail = (activeLiveAsrModelInfo && activeLiveAsrModelInfo.key === 'live-1')
+                            ? `${elapsedSec}秒到達(Live 1劣化予防)`
+                            : `${elapsedSec}秒到達(寿命予防)`;
+                        console.log(`[Gemini Live / ${activeShort}] ⏱️ セッション経過 ${elapsedSec}秒到達。コンテキスト劣化・強制切断前に計画ローテーションを実行します。`);
                         liveSessionOpenedAt = Date.now();
-                        refreshGeminiLiveSession('PROACTIVE_AGE_REFRESH');
+                        refreshGeminiLiveSession('PROACTIVE_AGE_REFRESH', refreshDetail);
                     }
 
                     const downsampled = downsampleTo16k(inputFloat32, liveAudioContext.sampleRate);
@@ -13569,6 +13603,12 @@ ${fullText}`;
 
                 const originalTrimmedRaw = rawChunk.trim();
 
+                // ステップ3.51: コード・HTML・URL・LaTeX計算量などの明確なASRハルシネーションを文分割前の0msで完全遮断
+                if (typeof isCodeOrWebHallucination === 'function' && isCodeOrWebHallucination(originalTrimmedRaw)) {
+                    console.warn(`[Host] 🛡️ コード/HTML/URLハルシネーションを0ms遮断しました: "${originalTrimmedRaw.slice(0, 80)}"`);
+                    return;
+                }
+
                 // 【複数文スマート自動小分け】段落や複数文が届いた場合、1文ずつ分解して先行配信（1対1上書きの保証）
                 const sentences = splitIntoIndividualSentences(originalTrimmedRaw);
                 if (sentences.length > 1) {
@@ -13620,17 +13660,18 @@ ${fullText}`;
                     /^(アーメン|あーめん|amen|おはようございます|ありがとうございます|感謝いたします|感謝します|証します)/.test(normChunk);
                 const windowMs = isShortPhrase ? 4000 : 300000; // 短文・定型句は4秒、通常文は同一話者区間（5分間）
 
-                // 15秒以内の直前文末尾エコー（「〜できると思います。」直後の「きると思います。」等）を自動・手動問わず抑制
+                // 15秒以内の直前文エコー抑制（ステップ3.43 末尾一致 3〜12文字 ＋ ステップ3.51 文中完全包含 3〜8文字）
+                // 例: 「〜クリスマスイブの集まりを〜」直後の「イブの集まり。」や「〜理解できない方法で〜」直後の「理解できな。」を0ms吸収
                 const isStandaloneFormula = /^(アーメン|あーめん|amen|ありがとうございます|感謝いたします|感謝します|お祈りします|証します|イエスキリストの御名によりアーメン)$/.test(normChunk);
-                if (!isStandaloneFormula && normChunk.length >= 3 && normChunk.length <= 12 && recentBatchInputHistory.length > 0) {
+                if (!isStandaloneFormula && !isMeaningfulShortReply && normChunk.length >= 3 && normChunk.length <= 12 && recentBatchInputHistory.length > 0) {
                     const recentTailCheck = recentBatchInputHistory.slice(-3);
-                    const isTailEcho = recentTailCheck.some(h =>
+                    const isShortEcho = recentTailCheck.some(h =>
                         (now - h.time <= 15000) &&
                         h.norm.length >= normChunk.length + 4 &&
-                        h.norm.endsWith(normChunk)
+                        (h.norm.endsWith(normChunk) || (normChunk.length <= 8 && h.norm.includes(normChunk)))
                     );
-                    if (isTailEcho) {
-                        console.log(`[重複ガード] 直前文の末尾残余断片を抑制: "${normChunk}"`);
+                    if (isShortEcho) {
+                        console.log(`[重複ガード] 直前文の残余・文中ショートエコーを抑制: "${normChunk}"`);
                         return;
                     }
                 }
