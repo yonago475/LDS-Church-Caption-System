@@ -1439,6 +1439,9 @@
             "あれものに贈り物": "ある者に贈り物",
             // --- 2026/12/12 テストログ分析に基づく安全プリセット（ステップ3.51） ---
             "死がおられる": "主がおられる",
+            // --- 2026/12/13 聖餐会ログ分析に基づく安全プリセット（ステップ3.54） ---
+            "松戸イエス・キリスト教会": "末日聖徒イエス・キリスト教会",
+            "松戸イエスキリスト教会": "末日聖徒イエス・キリスト教会",
 
             // --- 2026/09/01 手動修正ログ分析に基づく新用語プリセット ---
 
@@ -4471,8 +4474,8 @@ function fixScriptureReferences(text) {
 
 // ステップ3.46（翻訳洗練化計画 Step 2）: 単体相槌・フィラー抑制 ＆ 仮字幕クリーンアップ
 const SPOKEN_MEANINGFUL_SHORT_REPLY_REGEX = /^(?:はい|いいえ|アーメン|あーめん|感謝|ありがとう|ありがとうございました|ありがとうございます|ようこそ|こんにちは|こんばんは|おはようございます|お願いします|よろしくお願いします|そうですね|そうですよね|そう思います|わかります|分かります|amen|yes|no|thanks?|thankyou)$/i;
-const SPOKEN_FILLER_ONLY_PATTERN = /^(?:(?:えっと|えーと|えーっと|えー|ええと|あのー|あの|あー|あ|そのー|その|まー|まあ|ま|うーん|うん|ええ|ねえ|ねー|ね|さあ|ちょっと|なんか|なんていうか|そのなんか|そして|それで|で|でも|ただ|あと|いや|ほら|おー|おお)(?:[、，,\s。．.!！？?…]*))+$/u;
-const SPOKEN_LEADING_FILLER_REGEX = /^(?:(?:えっと|えーと|えーっと|えー|ええと|あのー|あの|あー|あ|まー|まあ|ま|うーん|うん|ねえ|ねー)(?:[、，,\s]+))+/u;
+const SPOKEN_FILLER_ONLY_PATTERN = /^(?:(?:えっと|えーと|えーっと|えー|ええと|あのう|あのー|あの|あー|あ|そのう|そのー|そのも|その|まー|まあ|ま|うーん|うん|ええ|ねえ|ねー|ね|さあ|ちょっと|なんか|なんていうか|そのなんか|そして|それで|で|でも|ただ|あと|いや|ほら|おー|おお)(?:[、，,\s。．.!！？?…]*))+$/u;
+const SPOKEN_LEADING_FILLER_REGEX = /^(?:(?:えっと|えーと|えーっと|えー|ええと|あのう|あのー|あの|あー|あ|そのう|まー|まあ|ま|うーん|うん|ねえ|ねー)(?:[、，,\s]+))+/u;
 const SPOKEN_TRAILING_PUNCT_FILLER_REGEX = /(?:[、，,\s]+(?:えっと|えーと|えーっと|えー|ええと|あのー|あの|あー|あ|え)(?:[。．.…]*))+$/u;
 const SPOKEN_TRAILING_PARTICLE_FILLER_REGEX = /(?<=[のにでをはがも])(?:えっと|えーと|えーっと|あのー|あの)(?:[。．.…]*)$/u;
 
@@ -4548,12 +4551,29 @@ function shouldRouteShortBatchToGemini({ activeRpmCount, isIn429Cooldown = false
     return Number(activeRpmCount || 0) <= maxRelaxedRpm;
 }
 
-// ステップ3.51: Live 1 等の長時間セッション時に稀に出現するコード・HTML・URL・数式ハルシネーションを0ms検知
+// ステップ3.54: Live 1 等の内部思考（CoT / Markdown見出し / LLMメタ英語句）を切除して日本語発話を救済（全文ゴミなら空文字を返す）
+function stripAsrHallucinationFragments(text) {
+    if (!text || typeof text !== 'string') return '';
+    let t = text.trim();
+    if (!t) return '';
+    t = t.replace(/(?<![A-Za-z0-9])(?:[A-Za-z]{1,16}\s+){0,2}[A-Za-z]{1,16}[.:]\*{1,2}[\s\S]*$/g, '');
+    t = t.replace(/\*\s+\*{1,2}[^*\n]{2,}(?:\*|$)[\s\S]*$/g, '');
+    t = t.replace(/(?:The\s+user\s+(?:wants|is\s+asking)\s+to|The\s+prompt\s+asks\s+for|The\s+goal\s+is\s+to\s+find|The\s+target\s+is\s+the\s+["']?number\s+of|know\s+how\s+to\s+get\s+a\s+specific\s+value|Initial\s+thought\s*:|Self-Correction(?:\/Feedback)?\s*:|Step\s+\d+\s*:\s*Identify\b)[\s\S]*$/i, '');
+    t = t.replace(/(?:\s*\*+)+\s*$/g, '').trim();
+    if (t !== text.trim()) {
+        const core = t.replace(/[。！？、，,.!?\s*:"'()（）「」『』]+/g, '');
+        if (!core || /^[A-Za-z]{1,3}$/.test(core)) return '';
+    }
+    return t;
+}
+
+// ステップ3.51 / 3.54: Live 1 等の長時間セッション時に出現するコード・HTML・URL・数式・インラインコード・全文CoT思考ハルシネーションを0ms検知
 function isCodeOrWebHallucination(text) {
     if (!text || typeof text !== 'string') return false;
     const t = text.trim();
     if (!t) return false;
     if (/```/.test(t)) return true;
+    if (/`[A-Za-z0-9_+\-*/=^()[\]{}.,:;<> ]{1,30}`/.test(t)) return true;
     if (/<\/?(?:a|div|span|script|style|html|body|head|img|br|p|ul|li|table|tr|td|input|form|button|meta|link)\b[^>]*>?/i.test(t)) return true;
     if (/\bhref\s*=\s*["']?/i.test(t)) return true;
     if (/https?:\/\//i.test(t)) return true;
@@ -4564,6 +4584,7 @@ function isCodeOrWebHallucination(text) {
     if (/\}\s*\}/.test(t) || /\{\s*\{/.test(t)) return true;
     if (/^\s*(?:[\*\-]\s+\*\*|#{1,6}\s+\*\*)/.test(t)) return true;
     if (/^\s*\*\s*["'「『]?[^*\n]{2,}\*/.test(t)) return true;
+    if (stripAsrHallucinationFragments(t) === '') return true;
     return false;
 }
 
@@ -5240,11 +5261,25 @@ function isIncompletePhrase(text) {
         // 「ID解放待ち」等の発生経緯を診断ログで後から追跡できるよう記録する
         const hostPeerEvents = [];
         function logHostPeerEvent(type, detail) {
-            const now = new Date();
+            const nowMs = Date.now();
+            const now = new Date(nowMs);
             const timeStr = now.toLocaleTimeString('ja-JP', { hour: '2-digit', minute: '2-digit', second: '2-digit' }) + '.' + String(now.getMilliseconds()).padStart(3, '0');
-            hostPeerEvents.push({ time: timeStr, type, detail: detail || '' });
+            const detailText = detail || '';
+            // ステップ3.54: PC/ネットワーク不調時の同一 ERROR / DISCONNECTED 連打を3秒窓で重複集約（診断ログ視認性向上）
+            if ((type === 'ERROR' || type === 'DISCONNECTED') && hostPeerEvents.length > 0) {
+                for (let i = hostPeerEvents.length - 1; i >= Math.max(0, hostPeerEvents.length - 3); i--) {
+                    const prev = hostPeerEvents[i];
+                    if (prev.type === type && prev.detail === detailText && (nowMs - (prev.ts || 0)) <= 3000) {
+                        prev.count = (prev.count || 1) + 1;
+                        prev.lastTime = timeStr;
+                        prev.ts = nowMs;
+                        return;
+                    }
+                }
+            }
+            hostPeerEvents.push({ time: timeStr, ts: nowMs, type, detail: detailText, count: 1 });
             if (hostPeerEvents.length > 300) hostPeerEvents.shift();
-            console.log(`[Host Peer] ${type} ${detail || ''}`);
+            console.log(`[Host Peer] ${type} ${detailText}`);
         }
         let liveReconnectStats = {
             amenCount: 0,
@@ -7464,7 +7499,11 @@ function isIncompletePhrase(text) {
                         `【スマホ配信（PeerJS シグナリング）イベント履歴】\n` +
                         (hostPeerEvents.length === 0
                             ? `・記録なし\n\n`
-                            : hostPeerEvents.map(e => `[${e.time}] ${e.type}${e.detail ? ` - ${e.detail}` : ''}\n`).join('') + '\n') +
+                            : hostPeerEvents.map(e => {
+                                const timeLabel = (e.count > 1 && e.lastTime) ? `${e.time}〜${e.lastTime}` : e.time;
+                                const countSuffix = e.count > 1 ? ` (×${e.count}回連続)` : '';
+                                return `[${timeLabel}] ${e.type}${e.detail ? ` - ${e.detail}` : ''}${countSuffix}\n`;
+                            }).join('') + '\n') +
                         `==================================================\n` +
                         `【ミリ秒単位の詳細処理トレース】\n\n`;
 
@@ -8647,26 +8686,37 @@ function isIncompletePhrase(text) {
             return hasKanji ? total : null;
         }
 
-        // 発話テキスト（batchInput）から賛美歌番号を検出し、該当曲のプロンプトヒントを動的生成
+        // 発話テキスト（batchInput）から賛美歌番号を検出し、該当曲のプロンプトヒントを動的生成（ステップ3.54: 文脈語必須＆順位誤爆防止）
         function getDynamicHymnHint(batchInput) {
             try {
                 if (!batchInput || typeof batchInput !== 'string') return '';
-                const hasKeyword = /賛美歌|さんびか|讃美歌|サンビカ|歌|開会|閉会|聖餐|中間/.test(batchInput);
-                if (!hasKeyword && !/番/.test(batchInput)) return '';
+                if (typeof HYMN_DATABASE !== 'object' || HYMN_DATABASE === null) return '';
+
+                // 「番」の直後に来た場合は賛美歌番号ではなく順位・順序・程度表現とみなす否定先読み
+                const nonHymnBanFollow = '(?!目|つ|め|大切|重要|良|い[いく]|多|大|強|近|遠|好|最初|最後|走|目指|勝|終わ|にな|を取|をと|でいい|で終わ|の子|しか)';
+                const hasExplicitHymnWord = /賛美歌|さんびか|讃美歌|サンビカ|歌|うた|合唱|斉唱|hymn/i.test(batchInput);
+                const meetingPartHymnRegex = new RegExp(
+                    `(?:開会|閉会|聖餐(?!会)|中間)(?:の)?(?:賛美歌|さんびか|讃美歌|サンビカ|歌|うた)?[^\\n。、,]{0,6}[0-9０-９一二三四五六七八九十百〇零]+\\s*番${nonHymnBanFollow}`
+                );
+                const hasMeetingPartWithHymnNum = meetingPartHymnRegex.test(batchInput);
+                if (!hasExplicitHymnWord && !hasMeetingPartWithHymnNum) return '';
 
                 const foundNumbers = new Set();
-                const banRegex = /(?:賛美歌|さんびか|讃美歌|歌|開会|閉会|聖餐|中間)?\s*([0-9０-９一二三四五六七八九十百〇零]+)\s*番/g;
+                const banRegex = new RegExp(
+                    `(?:賛美歌|さんびか|讃美歌|サンビカ|歌|うた|開会|閉会|聖餐(?!会)|中間)?\\s*([0-9０-９一二三四五六七八九十百〇零]+)\\s*番${nonHymnBanFollow}`,
+                    'g'
+                );
                 let m;
                 while ((m = banRegex.exec(batchInput)) !== null) {
                     const num = parseKanjiNumber(m[1]);
                     if (num && num >= 1 && num <= 200) foundNumbers.add(num);
                 }
-                const directRegex = /(?:賛美歌|さんびか|讃美歌|サンビカ)\s*([0-9０-９一二三四五六七八九十百〇零]+)/g;
+                const directRegex = /(?:賛美歌|さんびか|讃美歌|サンビカ|hymn\s*#?)\s*([0-9０-９一二三四五六七八九十百〇零]+)/gi;
                 while ((m = directRegex.exec(batchInput)) !== null) {
                     const num = parseKanjiNumber(m[1]);
                     if (num && num >= 1 && num <= 200) foundNumbers.add(num);
                 }
-                if (foundNumbers.size === 0 && hasKeyword && typeof HYMN_DATABASE === 'object' && HYMN_DATABASE !== null) {
+                if (foundNumbers.size === 0 && hasExplicitHymnWord) {
                     for (const [numStr, info] of Object.entries(HYMN_DATABASE)) {
                         if (info.ja && info.ja.length >= 3 && batchInput.includes(info.ja)) {
                             foundNumbers.add(parseInt(numStr, 10));
@@ -8678,7 +8728,7 @@ function isIncompletePhrase(text) {
 
                 const numList = Array.from(foundNumbers);
                 const hintLines = numList.map(num => {
-                    const h = (typeof HYMN_DATABASE === 'object' && HYMN_DATABASE !== null) ? HYMN_DATABASE[num] : null;
+                    const h = HYMN_DATABASE[num];
                     if (!h) return null;
                     let enNumFormatted = '';
                     if (h.enNum) {
@@ -8691,7 +8741,7 @@ function isIncompletePhrase(text) {
                 }).filter(Boolean);
 
                 if (hintLines.length === 0) return '';
-                return '【該当する賛美歌の日英公式対照データ】\n' + hintLines.join('\n') + '\n※上記データに基づき、日本語は「開会（または聖餐・中間・閉会）の賛美歌は、賛美歌' + numList[0] + '番『日本語曲名』です。」、英語は "Our [opening/sacrament/intermediate/closing] hymn is Hymn No. ' + numList[0] + ', \'[英語曲名]\' (English #[英語版番号])." の指定形式で美しく出力してください。';
+                return '【該当する賛美歌の日英公式対照データ】\n' + hintLines.join('\n') + '\n※話者が実際に賛美歌の案内・発表をしている場合のみ、上記データに基づき日本語は「開会（または聖餐・中間・閉会）の賛美歌は、賛美歌' + numList[0] + '番『日本語曲名』です。」、英語は "Our [opening/sacrament/intermediate/closing] hymn is Hymn No. ' + numList[0] + ', \'[英語曲名]\' (English #[英語版番号])." の形式で美しく出力してください。通常の会話（順位・順番・数字など）で番号が出ただけのときは、このデータを絶対に適用しないでください。';
             } catch (e) {
                 console.warn('[getDynamicHymnHint] 賛美歌ヒント抽出エラー (安全フォールバック):', e);
                 return '';
@@ -12703,8 +12753,13 @@ ${fullText}`;
             // 既に先行確定済みのチャンクが前方にあれば除去（途中アンカー再同期ストリップ）
             const uncommitted = stripCommittedChunks(cleaned, liveCommittedChunks);
 
+            // ステップ3.54: 仮字幕バーへの英語CoT思考漏れ・コード幻覚のチラつきを防止
+            const previewUncommitted = (typeof isCodeOrWebHallucination === 'function' && isCodeOrWebHallucination(uncommitted))
+                ? ''
+                : (typeof stripAsrHallucinationFragments === 'function' ? stripAsrHallucinationFragments(uncommitted) : uncommitted);
+
             if (interimText) {
-                interimText.textContent = uncommitted || '（次の音声入力を待機中...）';
+                interimText.textContent = previewUncommitted || '（次の音声入力を待機中...）';
             }
 
             if (!uncommitted || uncommitted.trim().length < 2) return;
@@ -12730,7 +12785,10 @@ ${fullText}`;
                     }
                 }
                 const remainder = parts[parts.length - 1].trim();
-                if (interimText) interimText.textContent = remainder || '（次の音声入力を待機中...）';
+                const previewRemainder = (typeof isCodeOrWebHallucination === 'function' && isCodeOrWebHallucination(remainder))
+                    ? ''
+                    : (typeof stripAsrHallucinationFragments === 'function' ? stripAsrHallucinationFragments(remainder) : remainder);
+                if (interimText) interimText.textContent = previewRemainder || '（次の音声入力を待機中...）';
                 return;
             }
 
@@ -13636,14 +13694,26 @@ ${fullText}`;
 
                 const originalTrimmedRaw = rawChunk.trim();
 
-                // ステップ3.51: コード・HTML・URL・LaTeX計算量などの明確なASRハルシネーションを文分割前の0msで完全遮断
+                // ステップ3.51 / 3.54: コード・HTML・URL・LaTeX・インラインコード・全文CoT思考漏れを文分割前の0msで完全遮断
                 if (typeof isCodeOrWebHallucination === 'function' && isCodeOrWebHallucination(originalTrimmedRaw)) {
-                    console.warn(`[Host] 🛡️ コード/HTML/URLハルシネーションを0ms遮断しました: "${originalTrimmedRaw.slice(0, 80)}"`);
+                    console.warn(`[Host] 🛡️ コード/HTML/URL/CoTハルシネーションを0ms遮断しました: "${originalTrimmedRaw.slice(0, 80)}"`);
                     return;
                 }
 
+                // ステップ3.54: 日本語発話の末尾に英語の内部思考（CoT）が混入したハイブリッドチャンクから英語ゴミのみを切除し日本語を救済
+                const sanitizedRaw = (typeof stripAsrHallucinationFragments === 'function')
+                    ? stripAsrHallucinationFragments(originalTrimmedRaw)
+                    : originalTrimmedRaw;
+                if (!sanitizedRaw) {
+                    console.warn(`[Host] 🛡️ Live 1 内部思考（CoT）断片を0ms遮断しました: "${originalTrimmedRaw.slice(0, 80)}"`);
+                    return;
+                }
+                if (sanitizedRaw !== originalTrimmedRaw) {
+                    console.warn(`[Host] 🧹 発話末尾の内部思考（CoT）混入を切除して日本語を救済しました: "${originalTrimmedRaw.slice(0, 60)}" -> "${sanitizedRaw.slice(0, 60)}"`);
+                }
+
                 // 【複数文スマート自動小分け】段落や複数文が届いた場合、1文ずつ分解して先行配信（1対1上書きの保証）
-                const sentences = splitIntoIndividualSentences(originalTrimmedRaw);
+                const sentences = splitIntoIndividualSentences(sanitizedRaw);
                 if (sentences.length > 1) {
                     for (const s of sentences) {
                         addToBatchBuffer(s);
@@ -13653,27 +13723,29 @@ ${fullText}`;
 
                 // ステップ3.46（翻訳洗練化計画 Step 2）: 日本語入力時の単体相槌・フィラー抑制 ＆ 仮字幕フィラー整理
                 const isJapaneseInput = (typeof currentInputLanguage === 'undefined' || !currentInputLanguage || currentInputLanguage === 'ja');
-                if (isJapaneseInput && typeof isFillerOnlyJapanese === 'function' && isFillerOnlyJapanese(originalTrimmedRaw)) {
-                    console.log(`[Host] 🔇 単体相槌・フィラー（${originalTrimmedRaw}）を抑制しました`);
+                if (isJapaneseInput && typeof isFillerOnlyJapanese === 'function' && isFillerOnlyJapanese(sanitizedRaw)) {
+                    console.log(`[Host] 🔇 単体相槌・フィラー（${sanitizedRaw}）を抑制しました`);
                     return;
                 }
                 const trimmedRaw = (isJapaneseInput && typeof cleanJapaneseSpokenFillers === 'function')
-                    ? (cleanJapaneseSpokenFillers(originalTrimmedRaw) || originalTrimmedRaw)
-                    : originalTrimmedRaw;
+                    ? (cleanJapaneseSpokenFillers(sanitizedRaw) || sanitizedRaw)
+                    : sanitizedRaw;
 
                 // 【極小ノイズ・語尾切れ端の単独配信ガード（未完バッファ連結を阻害しない安全設計）】
-                // 「す」「あむ」「えっと」等の短片に加え、単独で降ってきた句点付き語尾残骸（「した。」「ます。」「である。」等）を遮断する
-                // ※直前バッファに未完文がある場合はスマートアペンド連結を優先し、独立応答になり得る「あります」「います」等は一律破棄しない
+                // 「す」「あむ」「えっと」等の短片に加え、単独で降ってきた句点付き語尾残骸（「した。」「ます。」「います。」「である。」等）を遮断する
+                // ※直前バッファに未完文・動詞語幹途中切れがある場合はスマートアペンド連結を優先する
                 const strippedContent = trimmedRaw.replace(/[。！？、，,.!?\s「」『』()（）"']/g, '');
                 const isMeaningfulShortReply = /^(はい|ええ|うん|いいえ|アーメン|あーめん|感謝|ありがとう|ようこそ|では|amen|yes|no|thanks?|thankyou)$/i.test(strippedContent);
-                const isPureTrailingFragment = /^(である|であり|でした|ました|ていました|ています|ます|です|した|いて)$/.test(strippedContent);
+                const isPureTrailingFragment = /^(である|であり|でした|ました|ていました|ています|います|ます|です|した|いて)$/.test(strippedContent);
                 const hasIncompletePendingLast = batchBuffer.length > 0 && (
                     isIncompletePhrase(batchBuffer[batchBuffer.length - 1].rawChunk) ||
                     /[、，,]$/.test((batchBuffer[batchBuffer.length - 1].rawChunk || '').trim())
                 );
-                // ステップ3.52: 直前バッファが句点なしで未完結の状態で語尾チャンク（「でした。」「いた。」等）が届いた場合は捨てずに自動連結救済する
-                const isLastWithoutPunct = batchBuffer.length > 0 && !/[。！？?!]$/.test((batchBuffer[batchBuffer.length - 1].rawChunk || '').trim());
-                const canAttachTrailingTail = isLastWithoutPunct && (
+                // ステップ3.52 / 3.54: 直前バッファが句点なし未完結、または動詞語幹の途中切れ句点（「言えると思。」等）の状態で語尾が届いた場合は捨てずに自動連結救済する
+                const lastRawTrimmed = batchBuffer.length > 0 ? (batchBuffer[batchBuffer.length - 1].rawChunk || '').trim() : '';
+                const isLastWithoutPunct = batchBuffer.length > 0 && !/[。！？?!]$/.test(lastRawTrimmed);
+                const isLastTruncatedStemWithPunct = batchBuffer.length > 0 && /(?:思|言|考|感|信|祈|願|望|ってい|てい|でき|なり|あり|おり)[。．.]$/.test(lastRawTrimmed);
+                const canAttachTrailingTail = (isLastWithoutPunct || isLastTruncatedStemWithPunct) && (
                     isPureTrailingFragment ||
                     /^(?:いた|いました|しました|をした|をしました|だった|でした|です|ます|ました|ません|なかった|ない)$/.test(strippedContent)
                 );
@@ -13775,8 +13847,12 @@ ${fullText}`;
                     const lastItem = batchBuffer[batchBuffer.length - 1];
                     const isLastIncomplete = isIncompletePhrase(lastItem.rawChunk) || /[、，,]$/.test(lastItem.rawChunk.trim());
                     if (isLastIncomplete || canAttachTrailingTail) {
-                        const needsSpace = /[a-zA-Z0-9]$/.test(lastItem.rawChunk) && /^[a-zA-Z0-9]/.test(trimmedRaw);
-                        const combinedRaw = lastItem.rawChunk + (needsSpace ? ' ' : '') + trimmedRaw;
+                        // ステップ3.54: 直前文が動詞語幹の途中切れ句点（「言えると思。」等）だった場合は仮句点を外して自然に結合
+                        const baseRaw = (canAttachTrailingTail && isLastTruncatedStemWithPunct)
+                            ? lastItem.rawChunk.trim().replace(/[。．.]$/, '')
+                            : lastItem.rawChunk;
+                        const needsSpace = /[a-zA-Z0-9]$/.test(baseRaw) && /^[a-zA-Z0-9]/.test(trimmedRaw);
+                        const combinedRaw = baseRaw + (needsSpace ? ' ' : '') + trimmedRaw;
                         const combinedPreCorrected = fixScriptureReferences(replaceChurchTerms(combinedRaw));
 
                         lastItem.rawChunk = combinedRaw;
