@@ -569,19 +569,53 @@
 
                         </div>
 
-                        <!-- 本日の登壇者・固有名詞メモ（人名・特別語彙の認識率向上） -->
+                        <!-- 本日の登壇者・固有名詞メモ ＆ 折りたたみ式「式次第テンプレート」（ステップ3.58 4-2） -->
                         <div class="bg-amber-50/70 p-2.5 rounded-xl border border-amber-200/80 mb-3">
-                            <div class="flex items-center justify-between mb-1.5">
+                            <div class="flex items-center justify-between mb-1.5 gap-2">
                                 <label for="todayContextInput" class="text-xs font-bold text-amber-950 flex items-center gap-1.5 cursor-pointer">
                                     <i class="fa-solid fa-clipboard-list text-amber-600"></i>
                                     <span>📋 本日の登壇者・固有名詞</span>
                                 </label>
-                                <button id="clearTodayContextBtn" type="button" class="text-[11px] text-slate-400 hover:text-red-500 transition-colors flex items-center gap-0.5 cursor-pointer" title="メモをクリア">
-                                    <i class="fa-solid fa-eraser text-[10px]"></i>
-                                    <span>クリア</span>
-                                </button>
+                                <div class="flex items-center gap-2">
+                                    <button id="toggleAgendaFormBtn" type="button" class="text-[11px] font-semibold text-amber-800 hover:text-amber-950 bg-amber-100/90 hover:bg-amber-200/80 px-2 py-0.5 rounded-md border border-amber-300/80 transition-colors flex items-center gap-1 cursor-pointer" aria-expanded="false">
+                                        <i class="fa-solid fa-list-check text-[10px]"></i>
+                                        <span id="toggleAgendaFormBtnText">式次第フォーム</span>
+                                    </button>
+                                    <button id="clearTodayContextBtn" type="button" class="text-[11px] text-slate-400 hover:text-red-500 transition-colors flex items-center gap-0.5 cursor-pointer" title="メモと式次第をクリア">
+                                        <i class="fa-solid fa-eraser text-[10px]"></i>
+                                        <span>クリア</span>
+                                    </button>
+                                </div>
                             </div>
-                            <input type="text" id="todayContextInput" placeholder="例: たなか兄弟, すずき姉妹, 岡山ステーク（カンマ区切り）" class="w-full px-2.5 py-1.5 text-xs bg-white border border-amber-300 rounded-lg text-slate-800 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-amber-500 shadow-xs">
+                            <input type="text" id="todayContextInput" placeholder="例: 木里兄弟 (きさと), 中塚ビショップ, 岡山ステーク（カンマ区切り・カッコ内ふりがな対応）" class="w-full px-2.5 py-1.5 text-xs bg-white border border-amber-300 rounded-lg text-slate-800 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-amber-500 shadow-xs">
+
+                            <!-- 折りたたみ式・聖餐会式次第クイック入力パネル -->
+                            <div id="todayAgendaPanel" class="hidden mt-2 pt-2 border-t border-amber-200/80 space-y-2">
+                                <div class="grid grid-cols-1 sm:grid-cols-2 gap-1.5">
+                                    <div>
+                                        <label for="agendaPresidingInput" class="block text-[10px] font-bold text-amber-900 mb-0.5">管理 (Presiding)</label>
+                                        <input type="text" id="agendaPresidingInput" placeholder="例: 中塚ビショップ (なかつか)" class="w-full px-2 py-1 text-xs bg-white border border-amber-300/90 rounded-md text-slate-800 placeholder-slate-400 focus:outline-none focus:ring-1 focus:ring-amber-500">
+                                    </div>
+                                    <div>
+                                        <label for="agendaConductingInput" class="block text-[10px] font-bold text-amber-900 mb-0.5">司会 (Conducting)</label>
+                                        <input type="text" id="agendaConductingInput" placeholder="例: 田中兄弟 (たなか)" class="w-full px-2 py-1 text-xs bg-white border border-amber-300/90 rounded-md text-slate-800 placeholder-slate-400 focus:outline-none focus:ring-1 focus:ring-amber-500">
+                                    </div>
+                                </div>
+                                <div>
+                                    <div class="text-[10px] font-bold text-amber-900 mb-0.5">本日の賛美歌番号（入力で曲名自動補完）</div>
+                                    <div class="grid grid-cols-4 gap-1.5">
+                                        <input type="number" id="agendaHymnOpening" min="1" max="200" placeholder="開会" class="w-full px-2 py-1 text-xs bg-white border border-amber-300/90 rounded-md text-slate-800 placeholder-slate-400 focus:outline-none focus:ring-1 focus:ring-amber-500">
+                                        <input type="number" id="agendaHymnSacrament" min="1" max="200" placeholder="聖餐" class="w-full px-2 py-1 text-xs bg-white border border-amber-300/90 rounded-md text-slate-800 placeholder-slate-400 focus:outline-none focus:ring-1 focus:ring-amber-500">
+                                        <input type="number" id="agendaHymnIntermediate" min="1" max="200" placeholder="中間" class="w-full px-2 py-1 text-xs bg-white border border-amber-300/90 rounded-md text-slate-800 placeholder-slate-400 focus:outline-none focus:ring-1 focus:ring-amber-500">
+                                        <input type="number" id="agendaHymnClosing" min="1" max="200" placeholder="閉会" class="w-full px-2 py-1 text-xs bg-white border border-amber-300/90 rounded-md text-slate-800 placeholder-slate-400 focus:outline-none focus:ring-1 focus:ring-amber-500">
+                                    </div>
+                                    <div id="agendaHymnPreview" class="hidden mt-1 text-[10px] text-amber-900 bg-white/80 rounded px-2 py-1 border border-amber-200/70 leading-relaxed"></div>
+                                </div>
+                                <div>
+                                    <label for="agendaSpeakersInput" class="block text-[10px] font-bold text-amber-900 mb-0.5">祈り・話者（氏名とふりがな・カンマ区切り）</label>
+                                    <input type="text" id="agendaSpeakersInput" placeholder="例: 木里兄弟 (きさと), 松本姉妹 (まつもと)" class="w-full px-2 py-1 text-xs bg-white border border-amber-300/90 rounded-md text-slate-800 placeholder-slate-400 focus:outline-none focus:ring-1 focus:ring-amber-500">
+                                </div>
+                            </div>
                         </div>
 
                         <!-- 話者の言語（入力音声認識）ワンタップ切替スイッチ -->
@@ -1224,6 +1258,12 @@
                     <option value="ja">日本語 (補正済み原文)</option>
                 </select>
 
+                <!-- ステップ3.58 (4-1): 原文・サブ訳の併記 ON/OFF ワンタップ切替（日本語モードは既定OFFで3秒後ガクつきゼロ） -->
+                <button id="viewerSubtextToggleBtn" type="button" class="text-[10px] sm:text-xs text-slate-600 hover:text-indigo-700 px-2 py-1 rounded-lg bg-slate-100 hover:bg-indigo-50 border border-slate-200 flex items-center gap-1 transition-colors shrink-0 cursor-pointer shadow-xs" title="原文・サブ訳の併記を切替" aria-pressed="true">
+                    <i class="fa-solid fa-layer-group text-[9px] sm:text-[10px] text-indigo-500"></i>
+                    <span id="viewerSubtextToggleText">併記</span>
+                </button>
+
                 <!-- プライバシーポリシー & 免責事項ボタン（上部言語バーの右端へ移設） -->
                 <button id="viewerPrivacyBtn" type="button" class="text-[10px] sm:text-xs text-slate-500 hover:text-indigo-600 px-2 py-1 rounded-lg bg-slate-100 hover:bg-slate-200 border border-slate-200 flex items-center gap-1 transition-colors shrink-0 cursor-pointer shadow-xs" title="プライバシーポリシー・免責事項" aria-label="利用規約とプライバシーポリシー">
                     <i class="fa-solid fa-shield-halved text-[9px] sm:text-[10px] text-indigo-500"></i>
@@ -1245,7 +1285,7 @@
 
                 <!-- Caption Output Stream -->
 
-                <div id="viewerCaptionFeed" class="overflow-y-auto caption-scroll flex-1 min-h-0 space-y-3 sm:space-y-4 pr-1" style="-webkit-overflow-scrolling: touch; scroll-behavior: auto !important;" aria-live="polite" aria-atomic="false">
+                <div id="viewerCaptionFeed" class="overflow-y-auto caption-scroll flex-1 min-h-0 space-y-2.5 sm:space-y-3 pr-11 pb-6" style="-webkit-overflow-scrolling: touch; scroll-behavior: auto !important;" aria-live="polite" aria-atomic="false">
 
                     <div id="captionPlaceholder" class="text-slate-400 text-sm text-center italic py-10">
 
@@ -5083,13 +5123,210 @@ function isIncompletePhrase(text) {
             }
         }
 
-        // ==================== 本日の登壇者・固有名詞メモ 取得ユーティリティ ====================
+        // ==================== 本日の登壇者・固有名詞メモ ＆ 式次第テンプレート（ステップ3.58 4-2） ====================
+        const TODAY_AGENDA_STORAGE_KEY = 'lds_today_agenda_v1';
+
+        function hiraganaToRomaji(hira) {
+            if (!hira || typeof hira !== 'string') return '';
+            // カタカナをひらがなへ正規化
+            const s = hira.trim().replace(/[\u30A1-\u30F6]/g, ch => String.fromCharCode(ch.charCodeAt(0) - 0x60));
+            const digraphs = {
+                'きゃ': 'kya', 'きゅ': 'kyu', 'きょ': 'kyo', 'しゃ': 'sha', 'しゅ': 'shu', 'しょ': 'sho',
+                'ちゃ': 'cha', 'ちゅ': 'chu', 'ちょ': 'cho', 'にゃ': 'nya', 'にゅ': 'nyu', 'にょ': 'nyo',
+                'ひゃ': 'hya', 'ひゅ': 'hyu', 'ひょ': 'hyo', 'みゃ': 'mya', 'みゅ': 'myu', 'みょ': 'myo',
+                'りゃ': 'rya', 'りゅ': 'ryu', 'りょ': 'ryo', 'ぎゃ': 'gya', 'ぎゅ': 'gyu', 'ぎょ': 'gyo',
+                'じゃ': 'ja', 'じゅ': 'ju', 'じょ': 'jo', 'びゃ': 'bya', 'びゅ': 'byu', 'びょ': 'byo',
+                'ぴゃ': 'pya', 'ぴゅ': 'pyu', 'ぴょ': 'pyo'
+            };
+            const singles = {
+                'あ': 'a', 'い': 'i', 'う': 'u', 'え': 'e', 'お': 'o',
+                'か': 'ka', 'き': 'ki', 'く': 'ku', 'け': 'ke', 'こ': 'ko',
+                'さ': 'sa', 'し': 'shi', 'す': 'su', 'せ': 'se', 'そ': 'so',
+                'た': 'ta', 'ち': 'chi', 'つ': 'tsu', 'て': 'te', 'と': 'to',
+                'な': 'na', 'に': 'ni', 'ぬ': 'nu', 'ね': 'ne', 'の': 'no',
+                'は': 'ha', 'ひ': 'hi', 'ふ': 'fu', 'へ': 'he', 'ほ': 'ho',
+                'ま': 'ma', 'み': 'mi', 'む': 'mu', 'め': 'me', 'も': 'mo',
+                'や': 'ya', 'ゆ': 'yu', 'よ': 'yo',
+                'ら': 'ra', 'り': 'ri', 'る': 'ru', 'れ': 're', 'ろ': 'ro',
+                'わ': 'wa', 'を': 'o', 'ん': 'n',
+                'が': 'ga', 'ぎ': 'gi', 'ぐ': 'gu', 'げ': 'ge', 'ご': 'go',
+                'ざ': 'za', 'じ': 'ji', 'ず': 'zu', 'ぜ': 'ze', 'ぞ': 'zo',
+                'だ': 'da', 'ぢ': 'ji', 'づ': 'zu', 'で': 'de', 'ど': 'do',
+                'ば': 'ba', 'び': 'bi', 'ぶ': 'bu', 'べ': 'be', 'ぼ': 'bo',
+                'ぱ': 'pa', 'ぴ': 'pi', 'ぷ': 'pu', 'ぺ': 'pe', 'ぽ': 'po'
+            };
+            let out = '';
+            for (let i = 0; i < s.length; i++) {
+                const ch = s[i];
+                if (ch === 'っ' && i + 1 < s.length) {
+                    const nextRom = digraphs[s.slice(i + 1, i + 3)] || singles[s[i + 1]] || '';
+                    if (nextRom) out += nextRom[0];
+                    continue;
+                }
+                const pair = s.slice(i, i + 2);
+                if (digraphs[pair]) {
+                    out += digraphs[pair];
+                    i++;
+                } else if (singles[ch]) {
+                    out += singles[ch];
+                } else if (ch === 'ー' && out.length > 0) {
+                    // 長音は直前母音を伸ばさず自然な英語ローマ字に留める
+                } else if (/[a-zA-Z0-9\s\-']/.test(ch)) {
+                    out += ch;
+                }
+            }
+            return out.trim().split(/\s+/).map(w => w ? (w[0].toUpperCase() + w.slice(1)) : '').join(' ');
+        }
+
+        function parseFuriganaEntry(rawEntry) {
+            if (!rawEntry || typeof rawEntry !== 'string') return null;
+            const trimmed = rawEntry.trim();
+            if (!trimmed) return null;
+            let display = trimmed;
+            let reading = '';
+            const parenMatch = trimmed.match(/^(.+?)\s*[（(]\s*([ぁ-んァ-ヶー\s]+)\s*[）)]$/);
+            const eqMatch = !parenMatch ? trimmed.match(/^([ぁ-んァ-ヶー\s]+)\s*[=＝]\s*(.+)$/) : null;
+            if (parenMatch) {
+                display = parenMatch[1].trim();
+                reading = parenMatch[2].trim();
+            } else if (eqMatch) {
+                reading = eqMatch[1].trim();
+                display = eqMatch[2].trim();
+            }
+            const titleSuffixMatch = display.match(/(ビショップ|兄弟|姉妹|長老|会長|管長|顧問)$/);
+            const suffix = titleSuffixMatch ? titleSuffixMatch[1] : '';
+            const baseReading = reading ? reading.replace(/(びしょっぷ|きょうだい|しまい|ちょうろう|かいちょう|かんちょう|こもん)$/, '').trim() : '';
+            const romaji = baseReading ? hiraganaToRomaji(baseReading) : '';
+            const overlayPairs = [];
+            if (reading && display && reading !== display) {
+                if (suffix && baseReading && !reading.endsWith(suffix)) {
+                    overlayPairs.push([`${baseReading}${suffix}`, display]);
+                    overlayPairs.push([`${baseReading} ${suffix}`, display]);
+                }
+                if (reading.length >= 3) {
+                    overlayPairs.push([reading, display]);
+                }
+            }
+            return { display, reading, romaji, suffix, overlayPairs };
+        }
+
+        function getTodayAgendaData() {
+            const readVal = (id, key, fallbackObj) => {
+                const el = (typeof document !== 'undefined' && document.getElementById) ? document.getElementById(id) : null;
+                if (el) return (el.value || '').trim();
+                return (fallbackObj && fallbackObj[key]) ? String(fallbackObj[key]).trim() : '';
+            };
+            let savedObj = {};
+            try {
+                const rawJson = safeLocalStorageGet(TODAY_AGENDA_STORAGE_KEY, '');
+                if (rawJson) savedObj = JSON.parse(rawJson) || {};
+            } catch (e) {}
+            return {
+                presiding: readVal('agendaPresidingInput', 'presiding', savedObj),
+                conducting: readVal('agendaConductingInput', 'conducting', savedObj),
+                hymnOpening: readVal('agendaHymnOpening', 'hymnOpening', savedObj),
+                hymnSacrament: readVal('agendaHymnSacrament', 'hymnSacrament', savedObj),
+                hymnIntermediate: readVal('agendaHymnIntermediate', 'hymnIntermediate', savedObj),
+                hymnClosing: readVal('agendaHymnClosing', 'hymnClosing', savedObj),
+                speakers: readVal('agendaSpeakersInput', 'speakers', savedObj)
+            };
+        }
+
+        function getTodayRuntimeOverlayMap() {
+            const overlay = {};
+            const el = (typeof document !== 'undefined' && document.getElementById) ? document.getElementById('todayContextInput') : null;
+            const rawMemo = el ? el.value : safeLocalStorageGet('lds_today_context', '');
+            const agenda = getTodayAgendaData();
+            const rawEntries = [
+                ...(rawMemo ? rawMemo.split(/[,、\n]+/) : []),
+                agenda.presiding,
+                agenda.conducting,
+                ...(agenda.speakers ? agenda.speakers.split(/[,、\n]+/) : [])
+            ];
+            rawEntries.forEach(entry => {
+                const parsed = parseFuriganaEntry(entry);
+                if (parsed && parsed.overlayPairs.length > 0) {
+                    parsed.overlayPairs.forEach(([from, to]) => {
+                        if (from && to && from !== to) overlay[from] = to;
+                    });
+                }
+            });
+            return overlay;
+        }
+
+        function buildTodayAgendaPromptBlock() {
+            const agenda = getTodayAgendaData();
+            const lines = [];
+            const formatPerson = (raw) => {
+                const p = parseFuriganaEntry(raw);
+                if (!p) return '';
+                return p.reading ? `${p.display}（読み: ${p.reading}${p.romaji ? ` / 英語綴り: ${p.romaji}` : ''}）` : p.display;
+            };
+            if (agenda.presiding) lines.push(`・管理 (Presiding): ${formatPerson(agenda.presiding)}`);
+            if (agenda.conducting) lines.push(`・司会 (Conducting): ${formatPerson(agenda.conducting)}`);
+
+            const hymnSlots = [
+                ['開会', agenda.hymnOpening],
+                ['聖餐', agenda.hymnSacrament],
+                ['中間', agenda.hymnIntermediate],
+                ['閉会', agenda.hymnClosing]
+            ];
+            const hymnInfos = [];
+            hymnSlots.forEach(([label, numStr]) => {
+                const num = parseInt(numStr, 10);
+                if (!isNaN(num) && num >= 1 && num <= 200) {
+                    const h = (typeof HYMN_DATABASE === 'object' && HYMN_DATABASE) ? HYMN_DATABASE[num] : null;
+                    hymnInfos.push(h ? `${label}: ${num}番『${h.ja}』(${h.en} ${h.enNum})` : `${label}: ${num}番`);
+                }
+            });
+            if (hymnInfos.length > 0) lines.push(`・本日の予定賛美歌: ${hymnInfos.join(' / ')}`);
+
+            if (agenda.speakers) {
+                const spList = agenda.speakers.split(/[,、\n]+/).map(formatPerson).filter(Boolean);
+                if (spList.length > 0) lines.push(`・本日の祈り・話者: ${spList.join(', ')}`);
+            }
+
+            // メモ欄にふりがな付き人名が含まれる場合も読み・英語綴りを明示
+            const el = (typeof document !== 'undefined' && document.getElementById) ? document.getElementById('todayContextInput') : null;
+            const rawMemo = el ? el.value : safeLocalStorageGet('lds_today_context', '');
+            if (rawMemo && rawMemo.trim()) {
+                const memoFormatted = rawMemo.split(/[,、\n]+/).map(formatPerson).filter(Boolean);
+                if (memoFormatted.length > 0) lines.push(`・登壇者・固有名詞メモ: ${memoFormatted.join(', ')}`);
+            }
+            if (lines.length === 0) return '';
+            return `【本日の式次第・登壇者・固有名詞（最優先で正確に表記・ローマ字綴りすること）】\n${lines.join('\n')}`;
+        }
+
         function getTodayCustomVocabulary() {
-            const el = document.getElementById('todayContextInput');
-            const raw = el ? el.value : safeLocalStorageGet('lds_today_context', '');
-            if (!raw || !raw.trim()) return [];
-            // ステップ3.55 (1-4): カンマ・読点・改行のみで区切り、人名・英語名内のスペース（「加地 昭博 ビショップ」「Elder John Smith」等）を破壊しない
-            return raw.split(/[,、\n]+/).map(s => s.trim()).filter(s => s.length > 0);
+            const el = (typeof document !== 'undefined' && document.getElementById) ? document.getElementById('todayContextInput') : null;
+            const raw = el ? el.value : (typeof safeLocalStorageGet === 'function' ? safeLocalStorageGet('lds_today_context', '') : '');
+            const agenda = (typeof getTodayAgendaData === 'function')
+                ? getTodayAgendaData()
+                : { presiding: '', conducting: '', hymnOpening: '', hymnSacrament: '', hymnIntermediate: '', hymnClosing: '', speakers: '' };
+            const rawEntries = [
+                ...(raw && raw.trim() ? raw.split(/[,、\n]+/) : []),
+                agenda.presiding,
+                agenda.conducting,
+                ...(agenda.speakers ? agenda.speakers.split(/[,、\n]+/) : [])
+            ];
+            const vocabSet = new Set();
+            rawEntries.forEach(entry => {
+                if (typeof parseFuriganaEntry === 'function') {
+                    const p = parseFuriganaEntry(entry);
+                    if (!p) return;
+                    if (p.display) vocabSet.add(p.display);
+                    if (p.romaji) vocabSet.add(p.romaji);
+                } else {
+                    const cleaned = String(entry || '').trim();
+                    if (cleaned) vocabSet.add(cleaned);
+                }
+            });
+            [agenda.hymnOpening, agenda.hymnSacrament, agenda.hymnIntermediate, agenda.hymnClosing].forEach(numStr => {
+                const num = parseInt(numStr, 10);
+                const h = (!isNaN(num) && typeof HYMN_DATABASE === 'object' && HYMN_DATABASE) ? HYMN_DATABASE[num] : null;
+                if (h && h.ja) vocabSet.add(h.ja);
+            });
+            return Array.from(vocabSet);
         }
 
         let churchDictionary = {};
@@ -6094,6 +6331,7 @@ function isIncompletePhrase(text) {
                 setupCardNavigation();
                 checkInAppBrowser();
                 setupViewerDownloadButton();
+                setupViewerSubtextToggle();
                 initPeerViewer(roomId);
 
             } else {
@@ -6153,26 +6391,133 @@ function isIncompletePhrase(text) {
 
         }
 
-        // ==================== 本日の登壇者・固有名詞メモ初期化 ====================
+        // ==================== 本日の登壇者・固有名詞メモ ＆ 式次第フォーム初期化（ステップ3.58 4-2） ====================
+        let liveVocabRefreshDebounceTimer = null;
+        let liveVocabRefreshWaitInterval = null;
+
+        function scheduleLiveVocabRefresh() {
+            if (liveVocabRefreshDebounceTimer) clearTimeout(liveVocabRefreshDebounceTimer);
+            if (liveVocabRefreshWaitInterval) { clearInterval(liveVocabRefreshWaitInterval); liveVocabRefreshWaitInterval = null; }
+            if (!isLiveTranscribing) return;
+            liveVocabRefreshDebounceTimer = setTimeout(() => {
+                liveVocabRefreshDebounceTimer = null;
+                if (!isLiveTranscribing) return;
+                const startedWaitAt = Date.now();
+                liveVocabRefreshWaitInterval = setInterval(() => {
+                    if (!isLiveTranscribing) {
+                        clearInterval(liveVocabRefreshWaitInterval);
+                        liveVocabRefreshWaitInterval = null;
+                        return;
+                    }
+                    const isQuietGap = (typeof liveSilenceDurationMs === 'number' && liveSilenceDurationMs >= 350);
+                    const waitedLongEnough = (Date.now() - startedWaitAt) >= 12000;
+                    if (!isRefreshingLiveWs && (isQuietGap || waitedLongEnough)) {
+                        clearInterval(liveVocabRefreshWaitInterval);
+                        liveVocabRefreshWaitInterval = null;
+                        refreshGeminiLiveSession('VOCAB_UPDATE', '式次第・登壇者語彙の即時反映');
+                    }
+                }, 400);
+            }, 2500);
+        }
+
+        function updateAgendaHymnPreview() {
+            const previewEl = document.getElementById('agendaHymnPreview');
+            if (!previewEl) return;
+            const agenda = getTodayAgendaData();
+            const slots = [
+                ['開会', agenda.hymnOpening],
+                ['聖餐', agenda.hymnSacrament],
+                ['中間', agenda.hymnIntermediate],
+                ['閉会', agenda.hymnClosing]
+            ];
+            const items = [];
+            slots.forEach(([label, numStr]) => {
+                const num = parseInt(numStr, 10);
+                if (!isNaN(num) && num >= 1 && num <= 200) {
+                    const h = (typeof HYMN_DATABASE === 'object' && HYMN_DATABASE) ? HYMN_DATABASE[num] : null;
+                    items.push(h ? `🎵 ${label} ${num}番『${h.ja}』` : `🎵 ${label} ${num}番`);
+                }
+            });
+            if (items.length > 0) {
+                previewEl.textContent = items.join(' ／ ');
+                previewEl.classList.remove('hidden');
+            } else {
+                previewEl.textContent = '';
+                previewEl.classList.add('hidden');
+            }
+        }
+
         function setupTodayContextInput() {
             const input = document.getElementById('todayContextInput');
             const clearBtn = document.getElementById('clearTodayContextBtn');
+            const toggleAgendaBtn = document.getElementById('toggleAgendaFormBtn');
+            const toggleAgendaText = document.getElementById('toggleAgendaFormBtnText');
+            const agendaPanel = document.getElementById('todayAgendaPanel');
+            const agendaIds = [
+                ['agendaPresidingInput', 'presiding'],
+                ['agendaConductingInput', 'conducting'],
+                ['agendaHymnOpening', 'hymnOpening'],
+                ['agendaHymnSacrament', 'hymnSacrament'],
+                ['agendaHymnIntermediate', 'hymnIntermediate'],
+                ['agendaHymnClosing', 'hymnClosing'],
+                ['agendaSpeakersInput', 'speakers']
+            ];
             if (!input) return;
 
-            // 復元
-            const saved = safeLocalStorageGet('lds_today_context', '');
-            input.value = saved;
+            // 復元（1行メモ＋式次第フォーム）
+            input.value = safeLocalStorageGet('lds_today_context', '');
+            let savedAgenda = {};
+            try {
+                const rawAgenda = safeLocalStorageGet(TODAY_AGENDA_STORAGE_KEY, '');
+                if (rawAgenda) savedAgenda = JSON.parse(rawAgenda) || {};
+            } catch (e) {}
+            agendaIds.forEach(([elId, key]) => {
+                const el = document.getElementById(elId);
+                if (el && savedAgenda[key]) el.value = savedAgenda[key];
+            });
+            updateAgendaHymnPreview();
 
-            // 入力時自動保存
+            const saveAllAgenda = () => {
+                const data = {};
+                agendaIds.forEach(([elId, key]) => {
+                    const el = document.getElementById(elId);
+                    data[key] = el ? el.value.trim() : '';
+                });
+                safeLocalStorageSet(TODAY_AGENDA_STORAGE_KEY, JSON.stringify(data));
+                updateAgendaHymnPreview();
+                scheduleLiveVocabRefresh();
+            };
+
+            // 入力時自動保存＋認識中の語彙即時反映
             input.addEventListener('input', () => {
                 safeLocalStorageSet('lds_today_context', input.value);
+                scheduleLiveVocabRefresh();
+            });
+            agendaIds.forEach(([elId]) => {
+                const el = document.getElementById(elId);
+                if (el) el.addEventListener('input', saveAllAgenda);
             });
 
-            // クリアボタン
+            // 式次第フォーム開閉トグル
+            if (toggleAgendaBtn && agendaPanel) {
+                toggleAgendaBtn.onclick = () => {
+                    const isHidden = agendaPanel.classList.toggle('hidden');
+                    toggleAgendaBtn.setAttribute('aria-expanded', isHidden ? 'false' : 'true');
+                    if (toggleAgendaText) toggleAgendaText.textContent = isHidden ? '式次第フォーム' : '式次第を閉じる';
+                };
+            }
+
+            // クリアボタン（メモ・式次第を一括クリア）
             if (clearBtn) {
                 clearBtn.onclick = () => {
                     input.value = '';
                     safeLocalStorageSet('lds_today_context', '');
+                    agendaIds.forEach(([elId]) => {
+                        const el = document.getElementById(elId);
+                        if (el) el.value = '';
+                    });
+                    safeLocalStorageSet(TODAY_AGENDA_STORAGE_KEY, '');
+                    updateAgendaHymnPreview();
                 };
             }
         }
@@ -6220,6 +6565,58 @@ function isIncompletePhrase(text) {
                 if (btnText) {
                     btnText.textContent = isHidden ? '🛠️ 一括管理・バックアップ（開く）' : '🛠️ 一括管理・バックアップ（閉じる）';
                 }
+            };
+        }
+
+        // ==================== ステップ3.58 (4-1): 聴講者画面 併記（サブテキスト）ON/OFF 制御 ====================
+        // 'auto'（既定）: 日本語モードはOFF（1段安定表示・3秒後高さジャンプ防止）、外国語モードはON（2段バイリンガル表示）
+        let viewerSubtextPref = safeLocalStorageGet('lds_viewer_subtext_pref', 'auto');
+        if (viewerSubtextPref !== 'on' && viewerSubtextPref !== 'off') viewerSubtextPref = 'auto';
+
+        const SUBTEXT_TOGGLE_LABELS = {
+            ja: { on: '併記:ON', off: '併記:OFF' },
+            en: { on: 'Sub:ON', off: 'Sub:OFF' },
+            tl: { on: 'Sub:ON', off: 'Sub:OFF' },
+            'zh-CN': { on: '双语:开', off: '双语:关' },
+            'zh-TW': { on: '雙語:開', off: '雙語:關' },
+            pt: { on: 'Sub:ON', off: 'Sub:OFF' },
+            es: { on: 'Sub:ON', off: 'Sub:OFF' },
+            ko: { on: '병기:ON', off: '병기:OFF' }
+        };
+
+        function shouldShowViewerSubtext(targetLang) {
+            if (viewerSubtextPref === 'on') return true;
+            if (viewerSubtextPref === 'off') return false;
+            return (targetLang !== 'ja');
+        }
+
+        function updateViewerSubtextToggleUI(lang) {
+            const btn = document.getElementById('viewerSubtextToggleBtn');
+            const labelEl = document.getElementById('viewerSubtextToggleText');
+            if (!btn || !labelEl) return;
+            const effectiveLang = lang || (targetLangSelect ? targetLangSelect.value : 'en');
+            const isOn = shouldShowViewerSubtext(effectiveLang);
+            const labels = SUBTEXT_TOGGLE_LABELS[effectiveLang] || SUBTEXT_TOGGLE_LABELS.en;
+            labelEl.textContent = isOn ? labels.on : labels.off;
+            btn.setAttribute('aria-pressed', isOn ? 'true' : 'false');
+            btn.className = isOn
+                ? 'text-[10px] sm:text-xs text-indigo-700 px-2 py-1 rounded-lg bg-indigo-50 hover:bg-indigo-100 border border-indigo-300 flex items-center gap-1 transition-colors shrink-0 cursor-pointer shadow-xs font-semibold'
+                : 'text-[10px] sm:text-xs text-slate-500 px-2 py-1 rounded-lg bg-slate-100 hover:bg-slate-200 border border-slate-200 flex items-center gap-1 transition-colors shrink-0 cursor-pointer shadow-xs';
+        }
+
+        function setupViewerSubtextToggle() {
+            const btn = document.getElementById('viewerSubtextToggleBtn');
+            const currentLang = targetLangSelect ? targetLangSelect.value : 'en';
+            updateViewerSubtextToggleUI(currentLang);
+            if (!btn) return;
+            btn.onclick = () => {
+                const lang = targetLangSelect ? targetLangSelect.value : 'en';
+                const currentlyOn = shouldShowViewerSubtext(lang);
+                viewerSubtextPref = currentlyOn ? 'off' : 'on';
+                safeLocalStorageSet('lds_viewer_subtext_pref', viewerSubtextPref);
+                updateViewerSubtextToggleUI(lang);
+                const gen = ++viewerRenderGeneration;
+                rerenderExistingViewerCards(lang, gen);
             };
         }
 
@@ -6532,6 +6929,9 @@ function isIncompletePhrase(text) {
             const viewerDownloadBtnText = document.getElementById('viewerDownloadBtnText');
             if (viewerDownloadBtnText && s.downloadBtn) {
                 viewerDownloadBtnText.textContent = s.downloadBtn;
+            }
+            if (typeof updateViewerSubtextToggleUI === 'function') {
+                updateViewerSubtextToggleUI(lang);
             }
 
         }
@@ -7621,6 +8021,7 @@ function isIncompletePhrase(text) {
                                 const reasonDesc = e.reason === 'AMEN' ? 'アーメン検知による計画的再接続' :
                                                    e.reason === 'PROACTIVE_AGE_REFRESH' ? '8.5〜9分到達による予防的セッション更新' :
                                                    e.reason === 'MODEL_CHANGE' ? 'Liveモデル手動切替によるシームレス再接続' :
+                                                   e.reason === 'VOCAB_UPDATE' ? '式次第・登壇者語彙の即時反映再接続' :
                                                    e.reason === 'LIVE1_FALLBACK' ? 'Live 1制限/エラー検知による3.5 Live自動退避' :
                                                    (e.reason === 'SILENCE_KEEPALIVE' ? '沈黙3分経過による予防的キープアライブ' : '突発切断による自動復旧');
                                 const detailText = e.detail || e.errorMsg || '';
@@ -8521,17 +8922,25 @@ function isIncompletePhrase(text) {
 
 
         function replaceChurchTerms(text) {
-
-            if (!text || !compiledDictRegex) return text;
-
-            return text.replace(compiledDictRegex, (match) => {
-
+            if (!text || typeof text !== 'string') return text;
+            let result = text;
+            // ステップ3.58 (4-2): 本日の式次第・登壇者メモのふりがな一時オーバーレイ辞書を0ms適用（恒久辞書は汚染しない）
+            if (typeof getTodayRuntimeOverlayMap === 'function') {
+                const overlay = getTodayRuntimeOverlayMap();
+                const overlayKeys = Object.keys(overlay).sort((a, b) => b.length - a.length);
+                if (overlayKeys.length > 0) {
+                    const ovRegex = new RegExp(overlayKeys.map(k => escapeRegExp(k)).join('|'), 'gi');
+                    result = result.replace(ovRegex, (m) => {
+                        const foundKey = overlayKeys.find(k => k.toLowerCase() === m.toLowerCase());
+                        return foundKey !== undefined ? overlay[foundKey] : m;
+                    });
+                }
+            }
+            if (!compiledDictRegex) return result;
+            return result.replace(compiledDictRegex, (match) => {
                 const lower = match.toLowerCase();
-
                 return compiledDictLookup[lower] !== undefined ? compiledDictLookup[lower] : match;
-
             });
-
         }
 
 
@@ -9783,9 +10192,14 @@ function isIncompletePhrase(text) {
 
                 let userPrompt = langInstruction + sectionHint + '\n\n';
 
-                const todayVocab = getTodayCustomVocabulary();
-                if (todayVocab.length > 0) {
-                    userPrompt += `【本日の登壇者・固有名詞リスト（最優先で正確に表記すること）】: ${todayVocab.join(', ')}\n\n`;
+                const agendaPromptBlock = (typeof buildTodayAgendaPromptBlock === 'function') ? buildTodayAgendaPromptBlock() : '';
+                if (agendaPromptBlock) {
+                    userPrompt += `${agendaPromptBlock}\n\n`;
+                } else {
+                    const todayVocab = getTodayCustomVocabulary();
+                    if (todayVocab.length > 0) {
+                        userPrompt += `【本日の登壇者・固有名詞リスト（最優先で正確に表記すること）】: ${todayVocab.join(', ')}\n\n`;
+                    }
                 }
 
                 const formattedContext = isTest ? '' : formatRecentContextForPrompt(recentContextHistory, MAX_RECENT_CONTEXT_ITEMS);
@@ -11328,7 +11742,136 @@ ${existingKeys.slice(0, 100).join(', ')}
 
 
 
-        // ==================== 話者別集会要点サマリー作成（ステップ3.26） ====================
+        // ==================== 話者別集会要点サマリー作成（ステップ3.26 / ステップ3.58: マルチモデル耐障害化） ====================
+
+        function buildSummaryCandidateModels(primaryModel, discoveredModels = [], maxModels = 3) {
+            const rawPool = [];
+            const pushUnique = (m) => {
+                if (m && typeof m === 'string' && !rawPool.includes(m)) rawPool.push(m);
+            };
+            pushUnique(primaryModel);
+            if (Array.isArray(discoveredModels)) {
+                // サマリー品質と速度のバランスが良い Flash 系を優先的に並べる
+                const flashOrdered = [
+                    ...discoveredModels.filter(m => m === 'gemini-2.5-flash'),
+                    ...discoveredModels.filter(m => m.includes('2.5-flash') && !m.includes('lite')),
+                    ...discoveredModels.filter(m => m.includes('3.5-flash') && !m.includes('lite')),
+                    ...discoveredModels.filter(m => m.includes('3.8-flash')),
+                    ...discoveredModels.filter(m => m.includes('3.1-flash-lite')),
+                    ...discoveredModels.filter(m => m.includes('3.5-flash-lite')),
+                    ...discoveredModels
+                ];
+                flashOrdered.forEach(pushUnique);
+            }
+            ['gemini-2.5-flash', 'gemini-3.1-flash-lite-preview', 'gemini-3.5-flash-lite-preview'].forEach(pushUnique);
+
+            const active = rawPool.filter(m => !(typeof isModelCoolingDown === 'function' && isModelCoolingDown(m)));
+            const ordered = active.length > 0 ? active : rawPool;
+            return ordered.slice(0, Math.max(1, maxModels));
+        }
+
+        async function generateSummaryWithFallback(cleanKey, prompt, options = {}) {
+            const timeoutMs = Number(options.timeoutMs) > 0 ? Number(options.timeoutMs) : 45000;
+            const maxModels = Number(options.maxModels) > 0 ? Number(options.maxModels) : 3;
+            const primaryModel = options.primaryModel || (await discoverAvailableGeminiModel(cleanKey)) || 'gemini-2.5-flash';
+            const discovered = Array.isArray(options.discoveredModels)
+                ? options.discoveredModels
+                : ((typeof lastModelDiscoveryDiagnostics !== 'undefined' && Array.isArray(lastModelDiscoveryDiagnostics.models))
+                    ? lastModelDiscoveryDiagnostics.models
+                    : []);
+            const candidates = buildSummaryCandidateModels(primaryModel, discovered, maxModels);
+
+            let lastError = null;
+            const triedErrors = [];
+
+            for (const modelName of candidates) {
+                const url = `https://generativelanguage.googleapis.com/v1beta/models/${modelName}:generateContent`;
+                let includeThinkingConfig = true;
+
+                for (let attempt = 0; attempt < 2; attempt++) {
+                    const generationConfig = includeThinkingConfig
+                        ? { temperature: 0.2, maxOutputTokens: 6000, thinkingConfig: { thinkingBudget: 0 } }
+                        : { temperature: 0.2, maxOutputTokens: 6000 };
+
+                    const ctrl = new AbortController();
+                    const tid = setTimeout(() => ctrl.abort(), timeoutMs);
+                    try {
+                        const response = await fetch(url, {
+                            method: 'POST',
+                            signal: ctrl.signal,
+                            headers: {
+                                'Content-Type': 'application/json',
+                                'x-goog-api-key': cleanKey
+                            },
+                            body: JSON.stringify({
+                                contents: [{ role: 'user', parts: [{ text: prompt }] }],
+                                generationConfig
+                            })
+                        });
+                        clearTimeout(tid);
+
+                        if (!response.ok) {
+                            const status = response.status;
+                            // HTTP 400 で thinkingConfig 非対応の可能性がある場合は、thinkingConfig を外して同モデルで1回再試行
+                            if (status === 400 && includeThinkingConfig) {
+                                console.warn(`[Summary] ${modelName} が thinkingConfig 非対応(HTTP 400)のため、標準設定で再試行します。`);
+                                includeThinkingConfig = false;
+                                continue;
+                            }
+                            if (status === 401 || status === 403) {
+                                throw new Error(`HTTP ${status} (${response.statusText || '認証エラー'})`);
+                            }
+                            if (typeof modelCooldownMap !== 'undefined') {
+                                modelCooldownMap.set(modelName, Date.now() + (status === 404 ? 3600000 : 180000));
+                            }
+                            const errMsg = `HTTP ${status} (${response.statusText || ''})`.trim();
+                            lastError = new Error(`${modelName}: ${errMsg}`);
+                            triedErrors.push(lastError.message);
+                            console.warn(`[Summary] ${modelName} 失敗 (${errMsg}) -> 次モデルへフォールバック`);
+                            break;
+                        }
+
+                        const data = await response.json();
+                        const cand0 = (data && data.candidates && data.candidates[0]) ? data.candidates[0] : null;
+                        const parts = (cand0 && cand0.content && Array.isArray(cand0.content.parts)) ? cand0.content.parts : [];
+                        const candText = parts.map(p => (p && typeof p.text === 'string') ? p.text : '').join('') || (cand0 && cand0.text) || '';
+
+                        if (!candText.trim()) {
+                            lastError = new Error(`${modelName}: AIから空の応答が返されました`);
+                            triedErrors.push(lastError.message);
+                            console.warn(`[Summary] ${modelName} が空応答 -> 次モデルへフォールバック`);
+                            break;
+                        }
+
+                        if (typeof modelCooldownMap !== 'undefined') {
+                            modelCooldownMap.delete(modelName);
+                        }
+                        return {
+                            text: candText.trim(),
+                            model: modelName,
+                            usedThinkingConfig: includeThinkingConfig
+                        };
+                    } catch (err) {
+                        clearTimeout(tid);
+                        // 認証エラーはフォールバックせず即終了
+                        if (err && /HTTP 40[13]/.test(String(err.message || ''))) {
+                            throw err;
+                        }
+                        const isAbort = err && err.name === 'AbortError';
+                        const reason = isAbort ? `タイムアウト (${Math.round(timeoutMs / 1000)}秒)` : (err ? err.message : '不明なエラー');
+                        if (typeof modelCooldownMap !== 'undefined') {
+                            modelCooldownMap.set(modelName, Date.now() + 180000);
+                        }
+                        lastError = new Error(`${modelName}: ${reason}`);
+                        triedErrors.push(lastError.message);
+                        console.warn(`[Summary] ${modelName} 例外 (${reason}) -> 次モデルへフォールバック`);
+                        break;
+                    }
+                }
+            }
+
+            throw new Error(triedErrors.length > 0 ? triedErrors.join(' / ') : (lastError ? lastError.message : '要約生成に失敗しました'));
+        }
 
         function setupSummaryGenerator() {
 
@@ -11418,10 +11961,15 @@ ${existingKeys.slice(0, 100).join(', ')}
 
 
 
-                    const todayVocab = getTodayCustomVocabulary();
-                    const contextClause = (todayVocab.length > 0)
-                        ? `\n【本日の登壇者・固有名詞リスト（最優先で正確に表記すること）】: ${todayVocab.join(', ')}\n`
-                        : '';
+                    const agendaBlock = (typeof buildTodayAgendaPromptBlock === 'function') ? buildTodayAgendaPromptBlock() : '';
+                    const todayVocab = (typeof getTodayCustomVocabulary === 'function') ? getTodayCustomVocabulary() : [];
+                    let contextClause = '';
+                    if (agendaBlock) {
+                        contextClause += `\n${agendaBlock}\n`;
+                    }
+                    if (todayVocab.length > 0) {
+                        contextClause += `\n【本日の登壇者・固有名詞リスト（最優先で正確に表記すること）】: ${todayVocab.join(', ')}\n`;
+                    }
 
                     const prompt = `あなたは末日聖徒イエス・キリスト教会（モルモン書を信条に持つキリスト教会）の集会記録アシスタントです。
 以下は本日の集会（聖餐会・証会・大会等）で記録された日本語の文字起こし記録全文です。
@@ -11448,71 +11996,10 @@ ${existingKeys.slice(0, 100).join(', ')}
 【本日の文字起こし記録全文】:
 ${fullText}`;
 
+                    const result = await generateSummaryWithFallback(cleanKey, prompt, { timeoutMs: 45000, maxModels: 3 });
+                    console.log(`[Summary] 要点サマリー生成完了 (model=${result.model}, thinkingOff=${result.usedThinkingConfig})`);
 
-
-                    const modelName = (await discoverAvailableGeminiModel(cleanKey)) || 'gemini-2.5-flash';
-
-                    const url = `https://generativelanguage.googleapis.com/v1beta/models/${modelName}:generateContent`;
-
-
-
-                    const response = await fetch(url, {
-
-                        method: 'POST',
-
-                        headers: {
-
-                            'Content-Type': 'application/json',
-
-                            'x-goog-api-key': cleanKey
-
-                        },
-
-                        body: JSON.stringify({
-
-                            contents: [{ role: 'user', parts: [{ text: prompt }] }],
-
-                            generationConfig: {
-
-                                temperature: 0.2,
-
-                                maxOutputTokens: 3500
-
-                            }
-
-                        })
-
-                    });
-
-
-
-                    if (!response.ok) {
-
-                        throw new Error(`HTTP ${response.status} (${response.statusText})`);
-
-                    }
-
-
-
-                    const data = await response.json();
-
-                    const cand0 = (data && data.candidates && data.candidates[0]) ? data.candidates[0] : null;
-
-                    const candText = (cand0 && cand0.content && cand0.content.parts && cand0.content.parts[0] && cand0.content.parts[0].text)
-
-                        || (cand0 && cand0.text) || '';
-
-
-
-                    if (!candText.trim()) {
-
-                        throw new Error('AIから空の応答が返されました');
-
-                    }
-
-
-
-                    currentSummaryRawText = candText.trim();
+                    currentSummaryRawText = result.text;
 
                     if (summaryContent) {
 
@@ -16448,9 +16935,11 @@ ${fullText}`;
                     jaTextEl.innerHTML = formatJapaneseWithBudouX(data.text);
                 }
                 if (enTextEl) {
-                    if (data.englishText) {
+                    if (data.englishText && shouldShowViewerSubtext('ja')) {
                         enTextEl.textContent = data.englishText;
                         enTextEl.classList.remove('hidden');
+                    } else {
+                        enTextEl.classList.add('hidden');
                     }
                 }
             } else if (targetLang === effectiveSourceLang) {
@@ -16461,9 +16950,13 @@ ${fullText}`;
                 if (jaTextEl) {
                     jaTextEl.textContent = directTranslation;
                 }
-                if (enTextEl && data.text) {
-                    enTextEl.innerHTML = formatJapaneseWithBudouX(data.text);
-                    enTextEl.classList.remove('hidden');
+                if (enTextEl) {
+                    if (data.text && shouldShowViewerSubtext(targetLang)) {
+                        enTextEl.innerHTML = formatJapaneseWithBudouX(data.text);
+                        enTextEl.classList.remove('hidden');
+                    } else {
+                        enTextEl.classList.add('hidden');
+                    }
                 }
             } else if (data.text) {
                 // ステップ3.48: 既存カードに対する仮更新（isProvisional: true）では外部翻訳APIを叩かずキャッシュのみ参照
@@ -16472,8 +16965,12 @@ ${fullText}`;
                     if (cached) {
                         if (jaTextEl) jaTextEl.textContent = cached;
                         if (enTextEl) {
-                            enTextEl.innerHTML = formatJapaneseWithBudouX(data.text);
-                            enTextEl.classList.remove('hidden');
+                            if (shouldShowViewerSubtext(targetLang)) {
+                                enTextEl.innerHTML = formatJapaneseWithBudouX(data.text);
+                                enTextEl.classList.remove('hidden');
+                            } else {
+                                enTextEl.classList.add('hidden');
+                            }
                         }
                     }
                 } else {
@@ -16483,8 +16980,12 @@ ${fullText}`;
                         const translated = fallbackPick.srcText ? await translateText(fallbackPick.srcText, targetLang, fallbackPick.srcLang) : data.text;
                         if (jaTextEl) jaTextEl.textContent = translated;
                         if (enTextEl) {
-                            enTextEl.innerHTML = formatJapaneseWithBudouX(data.text);
-                            enTextEl.classList.remove('hidden');
+                            if (shouldShowViewerSubtext(targetLang)) {
+                                enTextEl.innerHTML = formatJapaneseWithBudouX(data.text);
+                                enTextEl.classList.remove('hidden');
+                            } else {
+                                enTextEl.classList.add('hidden');
+                            }
                         }
                     } catch (e) {
                         console.warn('Update caption translation error:', e);
@@ -16492,9 +16993,9 @@ ${fullText}`;
                 }
             }
 
-            // 聖句・賛美歌ハイライトバッジの更新
+            // 聖句・賛美歌ハイライトバッジの更新（選択言語へローカライズ）
             if (refBadgeEl) {
-                refBadgeEl.innerHTML = getRefBadgeHtml(data.text, data.englishText);
+                refBadgeEl.innerHTML = getRefBadgeHtml(data.text, data.englishText, targetLang);
             }
 
             // バッジの更新（選択言語に応じた多言語バッジ表示）
@@ -16571,7 +17072,7 @@ ${fullText}`;
                     }
                 }
 
-                appendViewerCaption(mainText, subText, item.timestamp || '', srcLang, item.id, false, item.text, item.englishText, item.translations);
+                appendViewerCaption(mainText, subText, item.timestamp || '', srcLang, item.id, false, item.text, item.englishText, item.translations, { skipDivider: true });
                 const cardEl = viewerCaptionFeed ? viewerCaptionFeed.querySelector(`[data-caption-id="${item.id}"]`) : null;
                 if (cardEl && item.isAiApplied) {
                     const badgeEl = cardEl.querySelector('.caption-status-badge');
@@ -17620,20 +18121,51 @@ ${fullText}`;
         }
 
         
-        // ==================== 聖句・賛美歌番号 自動ハイライト抽出 ====================
-        function extractScriptureOrHymnBadge(text, englishText) {
-            if (!text && !englishText) return null;
-            const combined = `${text || ''} ${englishText || ''}`;
+        // ==================== 聖句・賛美歌番号 自動ハイライト抽出（ステップ3.58 4-1: 多言語ローカライズ対応） ====================
+        const SCRIPTURE_BOOK_TO_EN_MAP = [
+            [/^第?[1１]\s*ニーファイ|^ニーファイ\s*[1１]/i, '1 Nephi'],
+            [/^第?[2２]\s*ニーファイ|^ニーファイ\s*[2２]/i, '2 Nephi'],
+            [/^第?[3３]\s*ニーファイ|^ニーファイ\s*[3３]/i, '3 Nephi'],
+            [/^第?[4４]\s*ニーファイ|^ニーファイ\s*[4４]/i, '4 Nephi'],
+            [/^モーサヤ/i, 'Mosiah'], [/^アルマ/i, 'Alma'], [/^ヒラマン/i, 'Helaman'],
+            [/^エテル/i, 'Ether'], [/^モロナイ/i, 'Moroni'], [/^ヤコブ書/i, 'Jacob'],
+            [/^エノス/i, 'Enos'], [/^オムナイ/i, 'Omni'], [/^モルモンの言葉/i, 'Words of Mormon'],
+            [/^モルモン/i, 'Mormon'], [/^教義と聖約|^教義および聖約/i, 'D&C'],
+            [/^モーセ/i, 'Moses'], [/^アブラハム/i, 'Abraham'], [/^信仰箇条/i, 'Articles of Faith'],
+            [/^マタイ/i, 'Matthew'], [/^マルコ/i, 'Mark'], [/^ルカ/i, 'Luke'], [/^ヨハネの黙示録|^黙示録/i, 'Revelation'],
+            [/^ヨハネ/i, 'John'], [/^使徒/i, 'Acts'], [/^ローマ/i, 'Romans'],
+            [/^第?[1１]\s*コリント/i, '1 Corinthians'], [/^第?[2２]\s*コリント/i, '2 Corinthians'],
+            [/^ガラテヤ/i, 'Galatians'], [/^エペソ/i, 'Ephesians'], [/^ピリピ/i, 'Philippians'],
+            [/^コロサイ/i, 'Colossians'], [/^ヘブル/i, 'Hebrews'], [/^ヤコブの手紙/i, 'James'],
+            [/^第?[1１]\s*ペテロ/i, '1 Peter'], [/^第?[2２]\s*ペテロ/i, '2 Peter'],
+            [/^創世記/i, 'Genesis'], [/^出エジプト記/i, 'Exodus'], [/^詩篇/i, 'Psalms'],
+            [/^箴言/i, 'Proverbs'], [/^イザヤ/i, 'Isaiah'], [/^マラキ/i, 'Malachi']
+        ];
 
-            // 1. 賛美歌番号の抽出（例: 賛美歌107番, さんびか2番, 讃美歌15番, Hymn 85, 第107番の賛美歌）
-            const hymnMatch = combined.match(/(?:賛美歌|さんびか|讃美歌|Hymn|hymn)\s*(?:第)?\s*(\d{1,3})\s*(?:番)?/i) ||
+        function localizeScriptureBookName(bookRaw, targetLang) {
+            if (!bookRaw) return '';
+            if (targetLang === 'ja') return bookRaw;
+            for (const [re, enName] of SCRIPTURE_BOOK_TO_EN_MAP) {
+                if (re.test(bookRaw)) return enName;
+            }
+            return bookRaw;
+        }
+
+        function extractScriptureOrHymnBadge(text, englishText, targetLang = null) {
+            if (!text && !englishText) return null;
+            const effectiveLang = targetLang || (typeof targetLangSelect !== 'undefined' && targetLangSelect ? targetLangSelect.value : 'ja');
+            const isJa = (effectiveLang === 'ja');
+            const combined = isJa ? `${text || ''} ${englishText || ''}` : `${englishText || ''} ${text || ''}`;
+
+            // 1. 賛美歌番号の抽出（例: 賛美歌107番, Hymn No. 107, Hymn 85）
+            const hymnMatch = combined.match(/(?:賛美歌|さんびか|讃美歌|Hymn\s*(?:No\.?|#)?)\s*(?:第)?\s*(\d{1,3})\s*(?:番)?/i) ||
                               combined.match(/(?:第)?\s*(\d{1,3})\s*番の(?:賛美歌|さんびか|讃美歌)/i);
             if (hymnMatch) {
                 const num = hymnMatch[1];
                 return {
                     type: 'hymn',
                     icon: 'fa-music',
-                    label: `賛美歌${num}番`,
+                    label: isJa ? `賛美歌${num}番` : `Hymn #${num}`,
                     badgeClass: 'bg-emerald-950/80 text-emerald-300 border-emerald-600/50'
                 };
             }
@@ -17693,10 +18225,13 @@ ${fullText}`;
                 const bookRaw = scripMatch[1].trim();
                 const chapter = scripMatch[2];
                 const verse = scripMatch[3];
+                const bookLocalized = localizeScriptureBookName(bookRaw, effectiveLang);
 
-                let refStr = `${bookRaw} ${chapter}章`;
-                if (verse) {
-                    refStr += `${verse}節`;
+                let refStr;
+                if (isJa) {
+                    refStr = `${bookLocalized} ${chapter}章${verse ? `${verse}節` : ''}`;
+                } else {
+                    refStr = `${bookLocalized} ${chapter}${verse ? `:${verse}` : ''}`;
                 }
 
                 return {
@@ -17710,10 +18245,10 @@ ${fullText}`;
             return null;
         }
 
-        function getRefBadgeHtml(text, englishText) {
-            const badge = extractScriptureOrHymnBadge(text, englishText);
+        function getRefBadgeHtml(text, englishText, targetLang = null) {
+            const badge = extractScriptureOrHymnBadge(text, englishText, targetLang);
             if (!badge) return '';
-            return `<span class="inline-flex items-center px-1.5 py-0.5 rounded-md text-[10px] font-semibold border ${badge.badgeClass} shadow-xs ml-1 animate-fadeIn"><i class="fa-solid ${badge.icon} mr-1 text-[9px]"></i>${escapeHtml(badge.label)}</span>`;
+            return `<span class="inline-flex items-center px-1.5 py-0.5 rounded-md text-[10px] font-semibold border ${badge.badgeClass} shadow-xs animate-fadeIn"><i class="fa-solid ${badge.icon} mr-1 text-[9px]"></i>${escapeHtml(badge.label)}</span>`;
         }
         
         // 聴講者画面: 言語切替世代トークン（連続切替時に古い翻訳ループを即時中断）
@@ -17742,7 +18277,7 @@ ${fullText}`;
                 }
 
                 if (refBadgeEl) {
-                    refBadgeEl.innerHTML = getRefBadgeHtml(main, baseEn || sub);
+                    refBadgeEl.innerHTML = getRefBadgeHtml(main, baseEn || sub, newLang);
                 }
 
                 if (jaTextEl && main) {
@@ -17754,7 +18289,7 @@ ${fullText}`;
                 }
 
                 if (enTextEl) {
-                    if (sub && normalizeCaption(sub) !== normalizeCaption(main)) {
+                    if (shouldShowViewerSubtext(newLang) && sub && normalizeCaption(sub) !== normalizeCaption(main)) {
                         if (newLang === 'ja') {
                             enTextEl.textContent = sub;
                         } else {
@@ -17892,7 +18427,20 @@ ${fullText}`;
             }
         }
 
-        function appendViewerCaption(translatedText, originalText, timestamp, sourceLang = 'ja', captionId = null, isProvisional = false, rawJaText = null, rawEnText = null, rawTranslations = null) {
+        // ステップ3.58 (4-1): 話者交代・祈り結び・場面転換の視覚的セパレーター判定
+        let viewerLastCaptionAtMs = 0;
+        let viewerLastEndedWithAmen = false;
+        let viewerLastRenderedSection = 'general';
+
+        function shouldInsertViewerDivider({ nowMs, prevCaptionAtMs, prevEndedWithAmen, prevSection, nextSection, skipDivider }) {
+            if (skipDivider || !prevCaptionAtMs) return false;
+            if (prevEndedWithAmen) return true;
+            if ((nowMs - prevCaptionAtMs) >= 25000) return true;
+            if (nextSection === 'sacrament_prayer' && prevSection !== 'sacrament_prayer') return true;
+            return false;
+        }
+
+        function appendViewerCaption(translatedText, originalText, timestamp, sourceLang = 'ja', captionId = null, isProvisional = false, rawJaText = null, rawEnText = null, rawTranslations = null, renderOpts = {}) {
             const placeholder = document.getElementById('captionPlaceholder');
             if (placeholder) {
                 placeholder.remove();
@@ -17906,6 +18454,28 @@ ${fullText}`;
                 if (viewerCardCount > 0) viewerCardCount--;
             }
 
+            // ステップ3.58 (4-1): アーメン直後・25秒以上の発話空白・聖餐の祈り開始時に控えめな区切りラインを挿入
+            const nowMs = Date.now();
+            const activeSection = (typeof currentViewerSectionType !== 'undefined' && currentViewerSectionType) ? currentViewerSectionType : 'general';
+            if (existingCards.length > 0 && shouldInsertViewerDivider({
+                nowMs,
+                prevCaptionAtMs: viewerLastCaptionAtMs,
+                prevEndedWithAmen: viewerLastEndedWithAmen,
+                prevSection: viewerLastRenderedSection,
+                nextSection: activeSection,
+                skipDivider: !!(renderOpts && renderOpts.skipDivider)
+            })) {
+                const divider = document.createElement('div');
+                divider.className = 'viewer-speaker-divider flex items-center gap-2 py-0.5 px-2 text-[10px] text-slate-500 select-none animate-fadeIn';
+                divider.innerHTML = `<span class="flex-1 h-px bg-slate-700/70"></span><span class="font-mono text-slate-500">✦ ${escapeHtml(timestamp || '')}</span><span class="flex-1 h-px bg-slate-700/70"></span>`;
+                viewerCaptionFeed.appendChild(divider);
+            }
+            if (!(renderOpts && renderOpts.skipDivider)) {
+                viewerLastCaptionAtMs = nowMs;
+                viewerLastEndedWithAmen = /(?:アーメン|あーめん|amen|am[eé]n|阿门|阿們|아멘)[。！？.!\s]*$/i.test(`${rawJaText || ''} ${translatedText || ''}`);
+                viewerLastRenderedSection = activeSection;
+            }
+
             viewerCardCount++;
             if (totalCardsCount) {
                 totalCardsCount.textContent = viewerCardCount;
@@ -17914,7 +18484,7 @@ ${fullText}`;
             const currentSizeClass = fontClasses[currentFontSizeIndex] || 'text-xl';
             const currentSubSizeClass = subFontClasses[currentFontSizeIndex] || 'text-sm';
             const item = document.createElement('div');
-            item.className = 'caption-card bg-slate-800/80 p-3.5 sm:p-4 rounded-xl border border-slate-700/60 shadow-md backdrop-blur-sm transition-all animate-fadeIn';
+            item.className = 'caption-card bg-slate-800/80 px-3.5 py-2.5 sm:px-4 sm:py-3 rounded-xl border border-slate-700/60 shadow-md backdrop-blur-sm transition-all animate-fadeIn';
             if (captionId) {
                 item.dataset.captionId = captionId;
             }
@@ -17938,46 +18508,43 @@ ${fullText}`;
                 item.dataset.translations = JSON.stringify(rawTranslations);
             }
             
-            const isJapaneseMode = targetLangSelect ? (targetLangSelect.value === 'ja') : false;
+            const currentLangCode = targetLangSelect ? targetLangSelect.value : 'en';
+            const isJapaneseMode = (currentLangCode === 'ja');
+            const showSubtext = shouldShowViewerSubtext(currentLangCode);
             const displayedMainText = isJapaneseMode ? formatJapaneseWithBudouX(translatedText) : escapeHtml(translatedText);
             
-            // サブ原文（バイリンガル表示用）:
-            // 日本語モード時: 英語訳（rawEnText）があればサブテキストとして優先表示
-            // 他言語モード時: 原文（originalText）がメインと異なれば表示
+            // サブ原文（バイリンガル表示用・併記ON時のみ表示）
             let displayedOrigText = '';
-            if (isJapaneseMode) {
-                if (rawEnText && rawEnText.trim() && normalizeCaption(rawEnText) !== normalizeCaption(translatedText)) {
-                    displayedOrigText = escapeHtml(rawEnText.trim());
-                } else if (originalText && originalText.trim() && normalizeCaption(originalText) !== normalizeCaption(translatedText)) {
-                    displayedOrigText = escapeHtml(originalText.trim());
-                }
-            } else {
-                if (originalText && originalText.trim() && normalizeCaption(originalText) !== normalizeCaption(translatedText)) {
-                    displayedOrigText = (sourceLang === 'ja') ? formatJapaneseWithBudouX(originalText) : escapeHtml(originalText);
+            if (showSubtext) {
+                if (isJapaneseMode) {
+                    if (rawEnText && rawEnText.trim() && normalizeCaption(rawEnText) !== normalizeCaption(translatedText)) {
+                        displayedOrigText = escapeHtml(rawEnText.trim());
+                    } else if (originalText && originalText.trim() && normalizeCaption(originalText) !== normalizeCaption(translatedText)) {
+                        displayedOrigText = escapeHtml(originalText.trim());
+                    }
+                } else {
+                    if (originalText && originalText.trim() && normalizeCaption(originalText) !== normalizeCaption(translatedText)) {
+                        displayedOrigText = (sourceLang === 'ja') ? formatJapaneseWithBudouX(originalText) : escapeHtml(originalText);
+                    }
                 }
             }
 
-            const langLabel = (targetLangSelect && targetLangSelect.selectedIndex >= 0 && targetLangSelect.options[targetLangSelect.selectedIndex]) 
-                ? targetLangSelect.options[targetLangSelect.selectedIndex].text 
-                : '言語';
-
-            const currentUiStrings = VIEWER_UI_STRINGS[targetLangSelect ? targetLangSelect.value : 'en'] || VIEWER_UI_STRINGS['en'];
+            const currentUiStrings = VIEWER_UI_STRINGS[currentLangCode] || VIEWER_UI_STRINGS['en'];
             const copyLabel = currentUiStrings.copyBtnLabel || 'Copy';
 
-            const refBadgeHtml = getRefBadgeHtml(translatedText, rawEnText || originalText);
+            const refBadgeHtml = getRefBadgeHtml(translatedText, rawEnText || originalText, currentLangCode);
 
             item.innerHTML = `
-                <div class="flex justify-between items-center text-[10px] text-slate-400 mb-1.5 border-b border-slate-700/40 pb-1">
-                    <span class="flex items-center gap-1.5 flex-wrap">
-                        <span><i class="fa-solid fa-globe mr-1 text-indigo-400"></i> ${escapeHtml(langLabel)}</span>
+                <div class="flex justify-between items-center text-[10px] text-slate-400 mb-1">
+                    <span class="flex items-center gap-1.5 flex-wrap min-w-0">
                         <span class="caption-status-badge">
-                            ${isProvisional ? getBadgeHtml('realtime', (targetLangSelect ? targetLangSelect.value : 'ja')) : ''}
+                            ${isProvisional ? getBadgeHtml('realtime', currentLangCode) : ''}
                         </span>
                         <span class="caption-ref-badge">${refBadgeHtml}</span>
                     </span>
                     <span class="flex items-center gap-1.5 shrink-0 ml-2">
-                        <span class="font-mono text-[10px] text-slate-400">${escapeHtml(timestamp || '')}</span>
-                        <button type="button" class="caption-copy-btn px-1.5 py-0.5 rounded bg-slate-700/70 hover:bg-indigo-600/80 text-slate-300 hover:text-white text-[10px] transition-colors cursor-pointer flex items-center gap-1" title="${escapeHtml(copyLabel)}" aria-label="${escapeHtml(copyLabel)}">
+                        <span class="font-mono text-[10px] text-slate-500">${escapeHtml(timestamp || '')}</span>
+                        <button type="button" class="caption-copy-btn px-1.5 py-0.5 rounded bg-slate-700/60 hover:bg-indigo-600/80 text-slate-300 hover:text-white text-[10px] transition-colors cursor-pointer flex items-center gap-1" title="${escapeHtml(copyLabel)}" aria-label="${escapeHtml(copyLabel)}">
                             <i class="fa-regular fa-copy text-[9px]"></i>
                         </button>
                     </span>
@@ -17985,7 +18552,7 @@ ${fullText}`;
                 <div class="${currentSizeClass} font-semibold text-white leading-relaxed break-words caption-ja-text">
                     ${displayedMainText}
                 </div>
-                <div class="caption-en-text ${currentSubSizeClass} text-slate-400 mt-2 italic font-normal break-words ${displayedOrigText ? '' : 'hidden'}">
+                <div class="caption-en-text ${currentSubSizeClass} text-slate-400 mt-1.5 italic font-normal break-words ${displayedOrigText ? '' : 'hidden'}">
                     ${displayedOrigText}
                 </div>
             `;
