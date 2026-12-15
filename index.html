@@ -3505,8 +3505,6 @@
                 "lord's supper": "Sacrament",
                 "priesthood authority": "Priesthood",
                 "relief association": "Relief Society",
-                "elementary school": "Primary",
-                "primary school": "Primary",
                 "sunday school": "Sunday School",
                 "mormon book": "Book of Mormon",
                 "doctrine & covenants": "Doctrine and Covenants",
@@ -3559,13 +3557,11 @@
                 "patotoo": "Patotoo",
                 "ebanghelyo": "Ebanghelyo",
                 "mga banal na kasulatan": "Banal na Kasulatan",
-                "sabado": "Araw ng Pamamahinga",
                 "templo": "Templo",
                 "ikapu": "Ikapu",
                 "banal na espiritu": "Espiritu Santo",
                 "buhay na walang hanggan": "Buhay na Walang Hanggan",
                 "misyoner": "Misyunaryo",
-                "matanda": "Elder",
                 "dakilang saserdote": "High Priest",
                 "diakono": "Deacon",
                 "labindalawang apostol": "Labindalawang Apostol",
@@ -3579,7 +3575,7 @@
                 "圣体": "圣餐",
                 "圣餐": "圣餐",
                 "神权": "神权",
-                "会长": "管长",
+                "管长": "会长",
                 "慈助会": "慈助会",
                 "初级会": "初级会",
                 "主日学": "主日学",
@@ -3587,7 +3583,8 @@
                 "摩门书": "摩尔门经",
                 "摩尔门经": "摩尔门经",
                 "教义和圣约": "教义和圣约",
-                "无价珍珠": "高价珍珠",
+                "高价珍珠": "无价珍珠",
+                "无价珍珠": "无价珍珠",
                 "总大会": "总大会",
                 "智慧语": "智慧语",
                 "家谱": "家谱历史",
@@ -3617,7 +3614,7 @@
                 "聖體": "聖餐",
                 "聖餐": "聖餐",
                 "神權": "神權",
-                "會長": "管長",
+                "管長": "會長",
                 "慈助會": "慈助會",
                 "初級會": "初級會",
                 "主日學": "主日學",
@@ -3625,7 +3622,8 @@
                 "摩門書": "摩爾門經",
                 "摩爾門經": "摩爾門經",
                 "教義和聖約": "教義和聖約",
-                "無價珍珠": "高價珍珠",
+                "高價珍珠": "無價珍珠",
+                "無價珍珠": "無價珍珠",
                 "總大會": "總大會",
                 "智慧語": "智慧語",
                 "家譜": "家譜歷史",
@@ -3868,25 +3866,36 @@
 
  */
 
-function createSectionDetector() {
+function createSectionDetector(onSectionChange) {
 
     let currentSectionType = 'general';
     let sectionChangeTimer = null;
     let sacramentSafetyTimer = null; // 聖餐の祈り自動失効安全タイマー
 
+    function notifyChange() {
+        if (typeof onSectionChange === 'function') {
+            try { onSectionChange(currentSectionType); } catch (e) {}
+        }
+    }
+
+    function setSectionInternal(next) {
+        currentSectionType = next;
+        notifyChange();
+    }
+
     function detectSection(text) {
         // 入力ガード: null/undefined/非文字列の場合は現在のセクションをそのまま返却
         if (!text || typeof text !== 'string') return currentSectionType;
 
-        // 聖餐の祈り（最優先判定: 非常に定型的なフレーズ）
-        if (/おおかみよ|パンを祝福|御子の体の記念|水を祝福|いつも御子を覚え|御子の御霊を受けられる|このパンを頂く|この水を頂く|御子の血の記念|祝し(聖めて|福し)/.test(text)) {
+        // 聖餐の祈り（最優先判定: 非常に定型的なフレーズ・ひらがな表記も含む）
+        if (/おおかみよ|パンを祝福|御子の体の記念|水を祝福|いつも御子を覚え|御子の御霊を受けられる|このパンを(?:頂く|いただく)|この水を(?:頂く|いただく)|御子の血の記念|祝し(?:聖めて|清めて|福し)/.test(text)) {
             if (sectionChangeTimer) { clearTimeout(sectionChangeTimer); sectionChangeTimer = null; }
             if (sacramentSafetyTimer) clearTimeout(sacramentSafetyTimer);
-            currentSectionType = 'sacrament_prayer';
+            setSectionInternal('sacrament_prayer');
             // 安全対策: 聖餐の祈りは長くても1分以内で終わるため、最大75秒経過で無条件に一般(general)へ復帰（スピーチ汚染防止）
             sacramentSafetyTimer = setTimeout(() => {
                 if (currentSectionType === 'sacrament_prayer') {
-                    currentSectionType = 'general';
+                    setSectionInternal('general');
                 }
             }, 75000);
             return currentSectionType;
@@ -3896,15 +3905,15 @@ function createSectionDetector() {
         if (/(アーメン|あーめん|amen)/i.test(text) && (currentSectionType === 'prayer' || currentSectionType === 'sacrament_prayer' || currentSectionType === 'testimony')) {
             if (sectionChangeTimer) clearTimeout(sectionChangeTimer);
             if (sacramentSafetyTimer) { clearTimeout(sacramentSafetyTimer); sacramentSafetyTimer = null; }
-            sectionChangeTimer = setTimeout(() => { currentSectionType = 'general'; }, 2000);
+            sectionChangeTimer = setTimeout(() => { setSectionInternal('general'); }, 2000);
             return currentSectionType;
         }
 
-        // 祈りの開始
-        if (/天の御父(様|よ)|父なる神(様|よ)|永遠の父なる|(Our\s+)?Heavenly\s+Father/i.test(text)) {
+        // 祈りの開始（呼格表現：「天のお父様」「愛する天のお父様」「天の御父様」等）
+        if (/愛する天の(?:御父|お父様)|天のお父様|天の御父(?:様|よ)|父なる神(?:様|よ)|永遠の父なる|(?:Our\s+)?Heavenly\s+Father/i.test(text)) {
             if (sectionChangeTimer) { clearTimeout(sectionChangeTimer); sectionChangeTimer = null; }
             if (sacramentSafetyTimer) { clearTimeout(sacramentSafetyTimer); sacramentSafetyTimer = null; }
-            currentSectionType = 'prayer';
+            setSectionInternal('prayer');
             return currentSectionType;
         }
 
@@ -3912,7 +3921,7 @@ function createSectionDetector() {
         if (/証(を述べ|します|いたし|させて)|わたし(は|の)知って|真実であると(証|知)/.test(text)) {
             if (sectionChangeTimer) { clearTimeout(sectionChangeTimer); sectionChangeTimer = null; }
             if (sacramentSafetyTimer) { clearTimeout(sacramentSafetyTimer); sacramentSafetyTimer = null; }
-            currentSectionType = 'testimony';
+            setSectionInternal('testimony');
             return currentSectionType;
         }
 
@@ -3923,15 +3932,29 @@ function createSectionDetector() {
         return currentSectionType;
     }
 
+    function setSection(nextSection) {
+        if (!nextSection || typeof nextSection !== 'string') return;
+        if (sectionChangeTimer) { clearTimeout(sectionChangeTimer); sectionChangeTimer = null; }
+        if (sacramentSafetyTimer) { clearTimeout(sacramentSafetyTimer); sacramentSafetyTimer = null; }
+        setSectionInternal(nextSection);
+        if (nextSection === 'sacrament_prayer') {
+            sacramentSafetyTimer = setTimeout(() => {
+                if (currentSectionType === 'sacrament_prayer') {
+                    setSectionInternal('general');
+                }
+            }, 75000);
+        }
+    }
+
     function reset() {
-        currentSectionType = 'general';
         if (sectionChangeTimer) clearTimeout(sectionChangeTimer);
         sectionChangeTimer = null;
         if (sacramentSafetyTimer) clearTimeout(sacramentSafetyTimer);
         sacramentSafetyTimer = null;
+        setSectionInternal('general');
     }
 
-    return { detectSection, getCurrentSection, reset };
+    return { detectSection, getCurrentSection, setSection, reset };
 }
 
 // 場面ごとのAI補正ヒント（プロンプトに付与）
@@ -3942,13 +3965,15 @@ const SECTION_HINTS = {
     testimony: '【現在の場面】証（個人の信仰告白。「〜であると証します」「〜を知っています」「〜に感謝します」のパターンが頻出。証＝testimony）'
 };
 
-        const _sectionDetector = createSectionDetector();
-        const detectSection = _sectionDetector.detectSection;
         let currentSectionType = 'general';
+        const _sectionDetector = createSectionDetector((nextSec) => {
+            currentSectionType = nextSec;
+        });
+        const detectSection = _sectionDetector.detectSection;
         const _origDetect = detectSection;
         const detectSectionSync = (text, isAiOutput = false) => {
             // 安全対策: AIが生成したテキストからは場面を自動判定させない（ハルシネーションの自己感染・ループ完全防止）
-            if (isAiOutput) return currentSectionType;
+            if (isAiOutput) return _sectionDetector.getCurrentSection();
             const result = _origDetect(text);
             currentSectionType = _sectionDetector.getCurrentSection();
             return result;
@@ -5053,7 +5078,8 @@ function isIncompletePhrase(text) {
             const el = document.getElementById('todayContextInput');
             const raw = el ? el.value : safeLocalStorageGet('lds_today_context', '');
             if (!raw || !raw.trim()) return [];
-            return raw.split(/[,、\s\n]+/).map(s => s.trim()).filter(s => s.length > 0);
+            // ステップ3.55 (1-4): カンマ・読点・改行のみで区切り、人名・英語名内のスペース（「加地 昭博 ビショップ」「Elder John Smith」等）を破壊しない
+            return raw.split(/[,、\n]+/).map(s => s.trim()).filter(s => s.length > 0);
         }
 
         let churchDictionary = {};
@@ -5627,6 +5653,8 @@ function isIncompletePhrase(text) {
         let currentManualCaptionId = null; // フェーズ62: エディタ内アイテムのID（AI推敲同期用）
 
         let currentManualIsProvisional = false; // フェーズ62: エディタ内アイテムが先行プレビュー中か否か
+
+        let currentManualHasHumanEdit = false; // ステップ3.55 (1-2): 連結操作を跨いでも人間手動編集フラグを失わないよう明示追跡
 
         const manualBroadcastSentMap = new Map(); // フェーズ62: 手動先行配信済みアイテムの追跡 (id -> { isHumanEdited, text, original })
 
@@ -6826,7 +6854,9 @@ function isIncompletePhrase(text) {
                 timestamp: timeStr,
                 englishText: englishText,
                 translations: translations,
-                sectionType: currentSectionType,
+                isProvisional: !!(unifiedMeta && unifiedMeta.isProvisional),
+                expectAiUpdate: !!(unifiedMeta && unifiedMeta.expectAiUpdate),
+                sectionType: (typeof _sectionDetector !== 'undefined' && _sectionDetector) ? _sectionDetector.getCurrentSection() : currentSectionType,
                 sourceLang: sourceLang,
                 originalText: originalText
             });
@@ -6937,7 +6967,11 @@ function isIncompletePhrase(text) {
                         if (delBtn) {
                             delBtn.onclick = (e) => {
                                 e.stopPropagation();
-                                manualPendingQueue.splice(index, 1);
+                                const removed = manualPendingQueue.splice(index, 1)[0];
+                                // ステップ3.55 (1-2): 削除したキューIDを記録し、非同期Gemini完了後の幽霊復活を防止
+                                if (removed && typeof removed === 'object' && removed.id) {
+                                    markManualIdDiscarded(removed.id);
+                                }
                                 updateManualQueueUI();
                             };
                         }
@@ -6953,6 +6987,10 @@ function isIncompletePhrase(text) {
 
         function loadSpecificManualQueueItem(index) {
             if (index < 0 || index >= manualPendingQueue.length) return;
+            // ステップ3.55 (1-2): エディタ上で未送信のまま上書き破棄される旧IDの幽霊復活を防止
+            if (currentManualCaptionId) {
+                markManualIdDiscarded(currentManualCaptionId);
+            }
             const item = manualPendingQueue.splice(index, 1)[0];
             if (!item || !manualCaptionInput) return;
             manualCaptionInput.value = item.text || '';
@@ -6963,6 +7001,7 @@ function isIncompletePhrase(text) {
             currentManualTranslations = item.translations || null;
             currentManualSourceLang = item.sourceLang || 'ja';
             currentManualIsProvisional = !!item.isProvisional;
+            currentManualHasHumanEdit = false;
             updateManualQueueUI();
             manualCaptionInput.focus();
         }
@@ -7053,6 +7092,59 @@ function isIncompletePhrase(text) {
 
 
 
+            // ステップ3.55 (1-2): 手動編集された文をそのテキスト内容でGemini再翻訳し、全聴講者・ホストログへ公式訳を同期
+            async function retranslateEditedManualCaption(captionId, editedText, sourceLang) {
+                if (!captionId || !editedText) return;
+                const effectiveSourceLang = sourceLang || 'ja';
+                let finalEn = null;
+                let finalTranslations = null;
+                let isAiApplied = false;
+
+                try {
+                    if (isGeminiAiEnabled && geminiApiKey && geminiApiKey.trim()) {
+                        const batchResult = await correctWithGeminiBatch([{
+                            id: captionId,
+                            rawChunk: editedText,
+                            preCorrected: editedText,
+                            dictChanged: false
+                        }], false);
+                        if (batchResult && Array.isArray(batchResult.sentences) && batchResult.sentences.length > 0) {
+                            const mergedEn = batchResult.sentences.map(s => (s && s.en) ? String(s.en).trim() : '').filter(Boolean).join(' ');
+                            if (mergedEn) finalEn = mergedEn;
+                            const mergedTrans = {};
+                            batchResult.sentences.forEach(s => {
+                                if (s && s.translations && typeof s.translations === 'object') {
+                                    Object.keys(s.translations).forEach(k => {
+                                        const val = s.translations[k];
+                                        if (val) mergedTrans[k] = mergedTrans[k] ? `${mergedTrans[k]} ${val}` : val;
+                                    });
+                                }
+                            });
+                            if (Object.keys(mergedTrans).length > 0) finalTranslations = mergedTrans;
+                            isAiApplied = batchResult.sentences.some(s => s && s.isAiSuccess);
+                        }
+                    }
+                    if (!finalEn && effectiveSourceLang !== 'en') {
+                        finalEn = await translateText(editedText, 'en', effectiveSourceLang);
+                    }
+                } catch (err) {
+                    console.warn('[Manual Retranslate] 手動編集文の再翻訳エラー (フォールバック処理):', err && err.message ? err.message : err);
+                }
+
+                // オペレーターの修正済み日本語本文を100%保持したまま、新しい公式英訳・多言語訳だけを確定更新
+                broadcastToViewers({
+                    type: 'update_caption',
+                    id: captionId,
+                    text: editedText,
+                    englishText: finalEn,
+                    translations: finalTranslations,
+                    sourceLang: effectiveSourceLang,
+                    isAiApplied: isAiApplied,
+                    isProvisional: false
+                });
+                updateHostTranscript(captionId, editedText, finalEn, isAiApplied, finalTranslations);
+            }
+
             function sendManualCaption() {
 
                 if (!manualCaptionInput) return;
@@ -7063,9 +7155,8 @@ function isIncompletePhrase(text) {
 
                     const corrected = fixScriptureReferences(replaceChurchTerms(text));
 
-                    // Bug-04修正: 人間がエディタ上でテキストを変更したかどうかは、
-                    // 音声認識生テキスト(raw)ではなくエディタ投入時初期テキスト(currentManualInitialText)と比較
-                    const isHumanEdited = currentManualInitialText && (normalizeCaption(text) !== normalizeCaption(currentManualInitialText));
+                    // Bug-04 / ステップ3.55 (1-2): 連結操作を跨いだ編集フラグも含めて人間手動編集を正確に判定
+                    const isHumanEdited = currentManualHasHumanEdit || !!(currentManualInitialText && (normalizeCaption(text) !== normalizeCaption(currentManualInitialText)));
 
                     // ユーザーが手動編集していなければ、Geminiが生成した公式教会用語英訳・他言語訳をそのまま直通配信
                     const finalEnglishText = isHumanEdited ? null : currentManualEnglishText;
@@ -7073,8 +7164,10 @@ function isIncompletePhrase(text) {
 
                     // フェーズ62: 一意なCaption IDを確定
                     const targetCaptionId = currentManualCaptionId || ('cap_' + Date.now() + '_' + Math.random().toString(36).substr(2, 6));
+                    const targetSourceLang = currentManualSourceLang || 'ja';
+                    const willRetranslateEdited = isHumanEdited && !!(isGeminiAiEnabled && geminiApiKey && geminiApiKey.trim());
 
-                    // フェーズ62: 先行手動配信マップに記録（後から届くGemini推敲とのスマート同期用）
+                    // フェーズ62: 先行手動配信マップに記録（後から届く修正前Gemini推敲による誤訳上書き防止にも使用）
                     if (manualBroadcastSentMap.size >= 200) {
                         const oldestKey = manualBroadcastSentMap.keys().next().value;
                         if (oldestKey) manualBroadcastSentMap.delete(oldestKey);
@@ -7098,13 +7191,20 @@ function isIncompletePhrase(text) {
 
                         translations: finalTranslations,
 
-                        sourceLang: currentManualSourceLang || 'ja',
+                        sourceLang: targetSourceLang,
 
                         force: true,
 
-                        isProvisional: currentManualIsProvisional
+                        isProvisional: willRetranslateEdited || currentManualIsProvisional,
+
+                        expectAiUpdate: willRetranslateEdited || (currentManualIsProvisional && !!(isGeminiAiEnabled && geminiApiKey && geminiApiKey.trim()))
 
                     });
+
+                    // ステップ3.55 (1-2): 人間が手動修正した文は古い訳を捨て、修正後テキストをGeminiで正確に再翻訳して同期
+                    if (isHumanEdited) {
+                        retranslateEditedManualCaption(targetCaptionId, corrected, targetSourceLang);
+                    }
 
                 }
 
@@ -7130,6 +7230,8 @@ function isIncompletePhrase(text) {
 
                     currentManualIsProvisional = !!nextItem.isProvisional;
 
+                    currentManualHasHumanEdit = false;
+
                 } else {
 
                     manualCaptionInput.value = '';
@@ -7147,6 +7249,8 @@ function isIncompletePhrase(text) {
                     currentManualSourceLang = 'ja';
 
                     currentManualIsProvisional = false;
+
+                    currentManualHasHumanEdit = false;
 
                 }
 
@@ -7168,6 +7272,9 @@ function isIncompletePhrase(text) {
 
                 const currentVal = manualCaptionInput.value.trim();
 
+                // ステップ3.55 (1-2): 連結前の第1文がすでに人間によって修正済みだったかを必ず引き継ぐ
+                const wasFirstEdited = currentManualHasHumanEdit || !!(currentVal && currentManualInitialText && (normalizeCaption(currentVal) !== normalizeCaption(currentManualInitialText)));
+
                 manualCaptionInput.value = currentVal ? `${currentVal} ${nextItem.text}` : nextItem.text;
 
                 currentManualOriginalRaw = currentManualOriginalRaw ? `${currentManualOriginalRaw} ${nextItem.original}` : nextItem.original;
@@ -7176,31 +7283,41 @@ function isIncompletePhrase(text) {
 
                 if (!currentManualCaptionId) {
                     currentManualCaptionId = nextItem.id || null;
+                } else if (nextItem.id && nextItem.id !== currentManualCaptionId) {
+                    // ステップ3.55 (1-2): 第1文へ吸収連結した第2文のIDを破棄済み扱いとし、非同期Gemini完了後の幽霊復活を防止
+                    markManualIdDiscarded(nextItem.id);
                 }
                 currentManualIsProvisional = currentManualIsProvisional || !!nextItem.isProvisional;
 
-                if (nextItem.englishText && currentManualEnglishText) {
+                if (wasFirstEdited) {
+                    // 第1文がすでに手動編集されている場合、古い修正前英訳との連結を禁止し送信時に再翻訳させる
+                    currentManualHasHumanEdit = true;
+                    currentManualEnglishText = null;
+                    currentManualTranslations = null;
+                } else {
+                    if (nextItem.englishText && currentManualEnglishText) {
 
-                    currentManualEnglishText = `${currentManualEnglishText} ${nextItem.englishText}`;
+                        currentManualEnglishText = `${currentManualEnglishText} ${nextItem.englishText}`;
 
-                } else if (nextItem.englishText) {
+                    } else if (nextItem.englishText) {
 
-                    currentManualEnglishText = nextItem.englishText;
+                        currentManualEnglishText = nextItem.englishText;
 
-                }
+                    }
 
-                // A-4b: 連結した次文の他言語翻訳マップも言語キー単位で連結マージする
-                if (nextItem.translations && typeof nextItem.translations === 'object') {
-                    const mergedTrans = (currentManualTranslations && typeof currentManualTranslations === 'object')
-                        ? { ...currentManualTranslations }
-                        : {};
-                    Object.keys(nextItem.translations).forEach(langKey => {
-                        const val = nextItem.translations[langKey];
-                        if (val) {
-                            mergedTrans[langKey] = mergedTrans[langKey] ? `${mergedTrans[langKey]} ${val}` : val;
-                        }
-                    });
-                    currentManualTranslations = Object.keys(mergedTrans).length > 0 ? mergedTrans : null;
+                    // A-4b: 連結した次文の他言語翻訳マップも言語キー単位で連結マージする
+                    if (nextItem.translations && typeof nextItem.translations === 'object') {
+                        const mergedTrans = (currentManualTranslations && typeof currentManualTranslations === 'object')
+                            ? { ...currentManualTranslations }
+                            : {};
+                        Object.keys(nextItem.translations).forEach(langKey => {
+                            const val = nextItem.translations[langKey];
+                            if (val) {
+                                mergedTrans[langKey] = mergedTrans[langKey] ? `${mergedTrans[langKey]} ${val}` : val;
+                            }
+                        });
+                        currentManualTranslations = Object.keys(mergedTrans).length > 0 ? mergedTrans : null;
+                    }
                 }
 
                 updateManualQueueUI();
@@ -7270,6 +7387,8 @@ function isIncompletePhrase(text) {
 
                         currentManualIsProvisional = !!nextItem.isProvisional;
 
+                        currentManualHasHumanEdit = false;
+
                     } else {
 
                         manualCaptionInput.value = '';
@@ -7287,6 +7406,8 @@ function isIncompletePhrase(text) {
                         currentManualSourceLang = 'ja';
 
                         currentManualIsProvisional = false;
+
+                        currentManualHasHumanEdit = false;
 
                     }
 
@@ -8436,8 +8557,12 @@ function isIncompletePhrase(text) {
             const name = type === 'bread' ? 'パンの祈り' : '水の祈り';
             if (!confirm(`聖典公式テキスト「${name}」を聴講者へ即座に配信しますか？\n（※日本語・英語・タガログ語の公式定型文が即座に配信されます）`)) return;
 
-            // 場面判定を聖餐の祈りに同期
-            currentSectionType = 'sacrament_prayer';
+            // 場面判定を聖餐の祈りに同期（ステップ3.55: 検出器内部クロージャと75秒安全タイマーも同期更新）
+            if (typeof _sectionDetector !== 'undefined' && _sectionDetector && typeof _sectionDetector.setSection === 'function') {
+                _sectionDetector.setSection('sacrament_prayer');
+            } else {
+                currentSectionType = 'sacrament_prayer';
+            }
             const sectionSelect = document.getElementById('sectionSelect');
             if (sectionSelect) sectionSelect.value = 'sacrament_prayer';
 
@@ -8771,8 +8896,12 @@ function isIncompletePhrase(text) {
 
 ・【ディテール完全保持・要約の禁止】: 話者が口にした語彙、修飾語、並列表現（例: 「導き、慰め、嘆きを聞き、恐れを取り除き、涙を拭ってくださいます」等）は、絶対に要約したり削ぎ落としたりせず、話者の熱量と言葉遣いを100%忠実に字幕として残してください。AIの役目は要約ではなく「文字起こしの誤字脱字・教会用語・文末敬語の正確な校正」です。
 
-・【教会固有の呼称の維持・「召し」と「ビジネス（支持・解任）」の解釈】:
+・【教会固有の呼称の維持・「管理／司会」と「召し・ビジネス（支持・解任）」の正確な対訳】:
   - 「ビショップ」「ビショップリック」などの呼称は日本の教会の慣用通り発言通りそのまま維持し、「監督」「監督会」に勝手に意訳・換言しないでください。
+  - 聖餐会・集会の開会案内における儀礼用語の区別（最重要・混同厳禁）:
+    ・【管理】（〜が管理する／本日の管理を〜ビショップが務めます）＝英語では必ず **presiding**（例: "Bishop Nakatsuka is presiding today." / "presiding at this meeting"）。ビショップやステーク会長など神権の鍵を持つ指導者が集会を管理することを指し、絶対に conducting と混同・誤訳しないでください。
+    ・【司会】（〜が司会を務める／司会進行）＝英語では必ず **conducting**（例: "Brother Tanaka is conducting today."）。実際にマイクの前で集会を進行する役割を指し、絶対に presiding と混同しないでください。
+    ・【支持】＝**sustain**、【解任】＝**release**、【召し】＝**calling**、【按手】（召しに対する）＝**set apart**、【聖任】（神権の職に対する）＝**ordain**。
   - 教会内の役職・責任・任命を表す文脈での「めし（飯/メシ/メッシュ/無視）」は、食事の「飯」や「聖餐」ではなく教会の「召し（calling）」として正確に解釈してください。
   - 聖餐会で行われる「召しの支持・解任手続き」を「ビジネス（Ward Business）」と呼びます。ただし、この定型句補正は【司会者が実際に支持・解任の手続きを発話している場合にのみ】適用してください。
     1. 支持の定型句: 「〔姓名〕は〔役職名〕として召されました。〔彼または彼女〕を支持してくださる方は、手を挙げてその意を表してください。反対の方がいれば、その意を表してください。」
@@ -8788,7 +8917,7 @@ function isIncompletePhrase(text) {
      - ストリーティング（streeting）: 路上で歩行者に声をかけ、パンフレットやモルモン書を渡して福音を分かち合う伝道手法。※音声認識が「ストリーキング」と誤認識した場合は、絶対に「ストリーティング」に修正してください。
      - ハウス・ツー・ハウス（house-to-house / tracting）: 一軒一軒ドアをノックして戸別訪問する伝道手法。※「ハウスハウス」→「ハウス・ツー・ハウス」。
 
-・【一般会員・個人名のひらがな表記ルール】: 中央幹部・総大会の説教者・歴代預言者・聖典の人物（例: ダリン・H・オークス大管長、ラッセル・M・ネルソン大管長、ヘンリー・B・アイリング管長、D・トッド・クリストファーソン長老、ジョセフ・スミス、アルマ、ヒラマン等）を除き、地域のワード・ステークの一般会員、兄弟姉妹、宣教師、ビショップなどの個人名は、無理に珍しい漢字や当て字を推測せず、発音どおり『ひらがな』（またはカタカナ）で表記してください（例: 「かじビショップ」「やなせ兄弟」「たうち兄弟」「こやま姉妹」「らいち長老」「みやもと姉妹」）。これにより、英語などの他言語翻訳でも正確なローマ字音写（Brother Kaji, Brother Yanase, Sister Koyama, Elder Leitch等）が行われ、人名の誤訳を確実に防止できます。
+・【一般会員・個人名のひらがな表記ルール（登壇者リスト最優先例外あり）】: 中央幹部・総大会の説教者・歴代預言者・聖典の人物（例: ダリン・H・オークス大管長、ラッセル・M・ネルソン大管長、ヘンリー・B・アイリング管長、D・トッド・クリストファーソン長老、ジョセフ・スミス、アルマ、ヒラマン等）を除き、地域のワード・ステークの一般会員、兄弟姉妹、宣教師、ビショップなどの個人名は、無理に珍しい漢字や当て字を推測せず、発音どおり『ひらがな』（またはカタカナ）で表記してください（例: 「かじビショップ」「やなせ兄弟」「たうち兄弟」「こやま姉妹」「らいち長老」「みやもと姉妹」）。これにより、英語などの他言語翻訳でも正確なローマ字音写（Brother Kaji, Brother Yanase, Sister Koyama, Elder Leitch等）が行われ、人名の誤訳を確実に防止できます。※ただし、ユーザープロンプトに【本日の登壇者・固有名詞リスト】が提供されている場合、そのリストに記載された氏名・表記・読みはひらがな化せず、リストの表記を最優先でそのまま正確に適用してください。
 
 ・【大管長・指導者名の維持と現在の大管長】: 現在の教会の第18代大管長は「ダリン・H・オークス大管長（President Dallin H. Oaks）」です。話者が「オークス大管長（ホークス大官庁など）」「ダリン・H・オークス大管長」と述べた場合は必ずオークス大管長として正確に出力してください。また、話者が歴代の大管長・使徒・中央幹部（ラッセル・M・ネルソン大管長、ヘンリー・B・アイリング管長、ディーター・F・ウークドルフ／ウークトドルフ会長、D・トッド・クリストファーソン長老（Elder D. Todd Christofferson）、トーマス・S・モンソン大管長、ゴードン・B・ヒンクレー大管長など）に言及した場合、発言された指導者の名前・カタカナ表記・英語綴りを勝手に別表記（例: ウークドルフ→ウルドルフ、Christofferson→Christoferson）に書き換えてはなりません。
 
@@ -9549,9 +9678,18 @@ function isIncompletePhrase(text) {
                         `・原文のタガログ語も【tl】に含めてください。\n\n`;
                 }
 
-                // 直前の会話文脈 + 場面ヒントをプロンプトに付与
-
-                const sectionHint = SECTION_HINTS[currentSectionType] || SECTION_HINTS.general;
+                // ステップ3.55 (1-3): プロンプト構築前に今回の発話バッチから場面（祈り・聖餐・証）を先行判定し、1バッチ遅れを解消
+                if (!isTest) {
+                    const preCombinedRaw = items.map(it => (it && (it.rawChunk || it.preCorrected)) || '').join(' ');
+                    if (preCombinedRaw.trim()) {
+                        detectSectionSync(preCombinedRaw, false);
+                    }
+                }
+                const activeSectionType = (typeof _sectionDetector !== 'undefined' && _sectionDetector)
+                    ? _sectionDetector.getCurrentSection()
+                    : currentSectionType;
+                currentSectionType = activeSectionType;
+                const sectionHint = SECTION_HINTS[activeSectionType] || SECTION_HINTS.general;
 
                 let userPrompt = langInstruction + sectionHint + '\n\n';
 
@@ -13420,11 +13558,67 @@ ${fullText}`;
                     }
                 }, 30000); // 30秒ごとにチェック
 
-                // 4. リアルタイム音声送信 ＆ インテリジェントVAD（息継ぎアシスト）
+                // 4. リアルタイム音声送信 ＆ インテリジェントVAD（ステップ3.55 1-1: 設定定数化＋ヒステリシス保護＋有音時ゼロ上書き禁止）
                 const CHUNK_SIZE = 2048;
-                // 静寂（息継ぎ）検知閾値: ゲイン2.2倍後の暗騒音フロア（エアコン・環境ノイズ 0.07〜0.11）を確実に除外
-                const SILENCE_THRESHOLD = 0.14;
-                const BREATH_PAUSE_MS = 180; // 180ms以上の静寂でGoogleに明確な沈黙（ゼロPCM）を伝達
+                const LIVE_AUDIO_VAD_CONFIG = {
+                    SPEECH_START_THRESHOLD: 0.14,     // 発話開始とみなす振幅閾値（暗騒音フロア 0.07〜0.11 を確実に除外）
+                    SPEECH_KEEP_THRESHOLD: 0.085,     // 発話継続中のヒステリシス下限（文末の小さな声をゼロで消さない）
+                    BREATH_PAUSE_MS: 280,             // 自然な息継ぎ無音とみなす継続時間（180ms→280msへ緩和）
+                    BREATH_INJECT_MIN_SPEAKING_MS: 4500, // 連続発話がこの時間以上で、かつ実際に声が小さくなった瞬間だけ無音補助
+                    BREATH_INJECT_MAX_AMP: 0.12,      // 補助ゼロ注入を許可する最大振幅（有音発話中の上書きを禁止）
+                    BREATH_INJECT_DURATION_MS: 240,   // 補助注入する無音長（400ms→240msに短縮）
+                    ENABLE_UNCONDITIONAL_MID_SPEECH_ZERO: false // 旧4.5秒無条件上書きを無効化（戻したい場合はtrueへ）
+                };
+                const liveVadState = {
+                    isSpeaking: false,
+                    speakingDurationMs: 0,
+                    silenceDurationMs: 0,
+                    forceSilenceChunksRemaining: 0
+                };
+
+                function decideLivePcmTransmission(state, maxAmp, chunkMs, config) {
+                    const cfg = config || LIVE_AUDIO_VAD_CONFIG;
+                    const activeThreshold = state.isSpeaking ? cfg.SPEECH_KEEP_THRESHOLD : cfg.SPEECH_START_THRESHOLD;
+                    let triggeredBreathInject = false;
+                    let breathInjectChunks = 0;
+
+                    if (maxAmp >= activeThreshold) {
+                        state.isSpeaking = true;
+                        state.speakingDurationMs += chunkMs;
+                        state.silenceDurationMs = 0;
+                        // 補助無音注入中に話者が次の語を発声した場合は、即座に無音注入を中止して生の声を送信（言葉の消失を防止）
+                        if (state.forceSilenceChunksRemaining > 0 && maxAmp >= cfg.SPEECH_START_THRESHOLD) {
+                            state.forceSilenceChunksRemaining = 0;
+                        }
+                    } else {
+                        state.silenceDurationMs += chunkMs;
+                        if (state.silenceDurationMs >= cfg.BREATH_PAUSE_MS) {
+                            state.isSpeaking = false;
+                            state.speakingDurationMs = 0;
+                        }
+                    }
+
+                    const isNaturalBreathPause = (state.silenceDurationMs >= cfg.BREATH_PAUSE_MS);
+                    const shouldTriggerBreathInjection = cfg.ENABLE_UNCONDITIONAL_MID_SPEECH_ZERO
+                        ? ((state.speakingDurationMs >= 3800 && maxAmp < 0.22) || (state.speakingDurationMs >= 4500))
+                        : (state.speakingDurationMs >= cfg.BREATH_INJECT_MIN_SPEAKING_MS && maxAmp < cfg.BREATH_INJECT_MAX_AMP);
+
+                    if (shouldTriggerBreathInjection && state.forceSilenceChunksRemaining <= 0) {
+                        breathInjectChunks = Math.max(4, Math.round(cfg.BREATH_INJECT_DURATION_MS / (chunkMs || 42.6)));
+                        state.forceSilenceChunksRemaining = breathInjectChunks;
+                        state.speakingDurationMs = 0;
+                        triggeredBreathInject = true;
+                    }
+
+                    if (state.forceSilenceChunksRemaining > 0) {
+                        state.forceSilenceChunksRemaining--;
+                        return { sendZero: true, reason: 'breath_inject', triggeredBreathInject, breathInjectChunks };
+                    }
+                    if (isNaturalBreathPause) {
+                        return { sendZero: true, reason: 'natural_pause', triggeredBreathInject, breathInjectChunks };
+                    }
+                    return { sendZero: false, reason: 'speech', triggeredBreathInject, breathInjectChunks };
+                }
 
                 liveScriptProcessor = liveAudioContext.createScriptProcessor(CHUNK_SIZE, 1, 1);
                 liveScriptProcessor.onaudioprocess = (event) => {
@@ -13444,23 +13638,19 @@ ${fullText}`;
                     }
 
                     const chunkMs = (inputFloat32.length / liveAudioContext.sampleRate) * 1000;
+                    const vadDecision = decideLivePcmTransmission(liveVadState, maxAmp, chunkMs, LIVE_AUDIO_VAD_CONFIG);
+                    liveSpeakingDurationMs = liveVadState.speakingDurationMs;
+                    liveSilenceDurationMs = liveVadState.silenceDurationMs;
+                    liveForceSilenceChunksRemaining = liveVadState.forceSilenceChunksRemaining;
 
-                    if (maxAmp >= SILENCE_THRESHOLD) {
-                        liveSpeakingDurationMs += chunkMs;
-                        liveSilenceDurationMs = 0;
+                    if (liveVadState.isSpeaking) {
                         // 突発ノイズ（エアコン/ドア音）で沈黙監視がリセットされないよう180ms以上の連続有音のみ発話認定
-                        if (liveSpeakingDurationMs >= 180) {
+                        if (liveVadState.speakingDurationMs >= 180) {
                             lastLiveSpeechTimestamp = Date.now();
                             notifyHostActivity('speaking');
                         }
-                    } else {
-                        liveSilenceDurationMs += chunkMs;
-                        if (liveSilenceDurationMs >= 350) {
-                            liveSpeakingDurationMs = 0;
-                        }
-                        if (liveSilenceDurationMs >= 1200 && lastHostActivityState === 'speaking') {
-                            notifyHostActivity('idle');
-                        }
+                    } else if (liveVadState.silenceDurationMs >= 1200 && lastHostActivityState === 'speaking') {
+                        notifyHostActivity('idle');
                     }
 
                     // ステップ3.51: モデル別の計画ローテーション（Live 1は4分45秒〜5分15秒でコンテキスト劣化・幻覚を先回り回避、3.5 Liveは8分30秒〜9分15秒）
@@ -13480,20 +13670,11 @@ ${fullText}`;
                     const downsampled = downsampleTo16k(inputFloat32, liveAudioContext.sampleRate);
                     const pcm16 = new Int16Array(downsampled.length);
 
-                    // 【インテリジェント・ブレス検知 & 4秒強制ブレス・インジェクション】
-                    const isBreathPause = (liveSilenceDurationMs >= BREATH_PAUSE_MS);
-                    const shouldTriggerBreathInjection = (liveSpeakingDurationMs >= 3800 && maxAmp < 0.22) || (liveSpeakingDurationMs >= 4500);
-                    if (shouldTriggerBreathInjection && liveForceSilenceChunksRemaining <= 0) {
-                        const chunksFor400ms = Math.max(8, Math.round(400 / (chunkMs || 42.6)));
-                        liveForceSilenceChunksRemaining = chunksFor400ms;
-                        liveSpeakingDurationMs = 0;
-                        console.log(`[Gemini 3.5 Live] 🌬️ 4秒ブレス・インジェクション発動: Google VADへ ${chunksFor400ms} チャンク (~400ms) の無音PCMを注入して文確定を促進`);
+                    if (vadDecision.triggeredBreathInject) {
+                        console.log(`[Gemini Live] 🌬️ 息継ぎ補助無音発動（小声区間）: ${vadDecision.breathInjectChunks} チャンク (~${LIVE_AUDIO_VAD_CONFIG.BREATH_INJECT_DURATION_MS}ms) の無音PCMで文確定を促進`);
                     }
 
-                    if (liveForceSilenceChunksRemaining > 0) {
-                        pcm16.fill(0);
-                        liveForceSilenceChunksRemaining--;
-                    } else if (isBreathPause) {
+                    if (vadDecision.sendZero) {
                         pcm16.fill(0);
                     } else {
                         for (let i = 0; i < downsampled.length; i++) {
@@ -14168,6 +14349,27 @@ ${fullText}`;
                                     if (qIdx !== -1) {
                                         manualPendingQueue.splice(qIdx, 1);
                                         updateManualQueueUI();
+                                    } else if (currentManualCaptionId === redundantItem.id && manualCaptionInput) {
+                                        const isEditedNow = currentManualHasHumanEdit || !!(currentManualInitialText && (normalizeCaption(manualCaptionInput.value.trim()) !== normalizeCaption(currentManualInitialText)));
+                                        if (!isEditedNow) {
+                                            markManualIdDiscarded(redundantItem.id);
+                                            manualCaptionInput.value = '';
+                                            currentManualCaptionId = null;
+                                            currentManualOriginalRaw = '';
+                                            currentManualInitialText = '';
+                                            currentManualEnglishText = null;
+                                            currentManualTranslations = null;
+                                            currentManualIsProvisional = false;
+                                            currentManualHasHumanEdit = false;
+                                            updateManualQueueUI();
+                                        }
+                                    } else if (manualBroadcastSentMap.has(redundantItem.id)) {
+                                        const redundantSent = manualBroadcastSentMap.get(redundantItem.id);
+                                        if (redundantSent && !redundantSent.isHumanEdited) {
+                                            broadcastToViewers({ type: 'remove_caption', id: redundantItem.id });
+                                            removeHostTranscript(redundantItem.id);
+                                        }
+                                        manualBroadcastSentMap.delete(redundantItem.id);
                                     }
                                 }
                             }
@@ -14265,19 +14467,27 @@ ${fullText}`;
                             const sentInfo = manualBroadcastSentMap.get(item.id);
                             if (sentInfo) {
                                 // ① オペレーターがすでに先行手動配信済みの場合:
-                                // 日本語本文: 人間手動編集があればそれを100%死守、なければGemini推敲文
-                                const finalJa = sentInfo.isHumanEdited ? sentInfo.text : processedChunk;
-                                broadcastToViewers({
-                                    type: 'update_caption',
-                                    id: item.id,
-                                    text: finalJa,
-                                    englishText: englishText,
-                                    translations: translations,
-                                    isAiApplied: isAi
-                                });
-                                updateHostTranscript(item.id, finalJa, englishText, isAi, translations);
-                                manualBroadcastSentMap.delete(item.id);
-                                finalAction = 'UPDATE_BROADCAST';
+                                // ステップ3.55 (1-2): 人間が手動修正して配信済みなら、修正前テキストに対する古いGemini訳による上書きを完全禁止
+                                // （修正後テキストの再翻訳は sendManualCaption -> retranslateEditedManualCaption が責任を持って同期する）
+                                if (sentInfo.isHumanEdited) {
+                                    console.log(`[Host] 🛡️ 手動編集済みカード(${item.id})への修正前Gemini旧訳の上書きをブロックしました`);
+                                    manualBroadcastSentMap.delete(item.id);
+                                    finalAction = 'MANUAL_EDITED_STALE_AI_SKIPPED';
+                                } else {
+                                    broadcastToViewers({
+                                        type: 'update_caption',
+                                        id: item.id,
+                                        text: processedChunk,
+                                        englishText: englishText,
+                                        translations: translations,
+                                        sourceLang: batchSourceLang,
+                                        isAiApplied: isAi,
+                                        isProvisional: false
+                                    });
+                                    updateHostTranscript(item.id, processedChunk, englishText, isAi, translations);
+                                    manualBroadcastSentMap.delete(item.id);
+                                    finalAction = 'UPDATE_BROADCAST';
+                                }
                             } else if (item.id && discardedManualIds.has(item.id)) {
                                 // A-4b: 既にオペレーターが破棄済みのIDはエディタやキューに再投入せず安全スキップ
                                 finalAction = 'MANUAL_DISCARDED_SKIP';
