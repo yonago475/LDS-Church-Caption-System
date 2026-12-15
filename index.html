@@ -3545,8 +3545,7 @@
                 "komunyon": "Banal na Hapunan",
                 "pari": "Priesthood",
                 "samahan ng tulong": "Relief Society",
-                "elementarya": "Primary",
-                "linggong paaralan": "Linggong Paaralan",
+                "linggong paaralan": "Sunday School",
                 "aklat ng mormon": "Aklat ni Mormon",
                 "mga doktrina at mga tipan": "Doktrina at mga Tipan",
                 "doktrina at mga tipan": "Doktrina at mga Tipan",
@@ -3585,9 +3584,10 @@
                 "教义和圣约": "教义和圣约",
                 "高价珍珠": "无价珍珠",
                 "无价珍珠": "无价珍珠",
-                "总大会": "总大会",
+                "总大会": "总会大会",
+                "总会大会": "总会大会",
                 "智慧语": "智慧语",
-                "家谱": "家谱历史",
+                "家谱": "家谱",
                 "洗礼": "洗礼",
                 "赎罪": "赎罪",
                 "见证": "见证",
@@ -3624,9 +3624,10 @@
                 "教義和聖約": "教義和聖約",
                 "高價珍珠": "無價珍珠",
                 "無價珍珠": "無價珍珠",
-                "總大會": "總大會",
+                "總大會": "總會大會",
+                "總會大會": "總會大會",
                 "智慧語": "智慧語",
-                "家譜": "家譜歷史",
+                "家譜": "家譜",
                 "洗禮": "洗禮",
                 "贖罪": "贖罪",
                 "見證": "見證",
@@ -3792,7 +3793,9 @@
 
                 "신권": "신권",
 
-                "상호봉사회": "상호봉사회",
+                "상호봉사회": "상호부조회",
+
+                "상호부조회": "상호부조회",
 
                 "초등회": "초등회",
 
@@ -3804,7 +3807,9 @@
 
                 "값진 보주": "값진 보주",
 
-                "연대회": "연대회",
+                "연대회": "연차 대회",
+
+                "연차 대회": "연차 대회",
 
                 "지혜의 말씀": "지혜의 말씀",
 
@@ -4557,15 +4562,18 @@ const LOCAL_SHORT_PHRASE_TRANSLATIONS = {
     'ようこそ': { en: 'Welcome.', tl: 'Maligayang pagdating.', 'zh-CN': '欢迎。', 'zh-TW': '歡迎。', pt: 'Bem-vindos.', es: 'Bienvenidos.', ko: '환영합니다.' }
 };
 
-function lookupLocalShortPhraseTranslation(text, activeExtraLangs = []) {
+function lookupLocalShortPhraseTranslation(text, activeExtraLangs = [], includeAllExtra = false) {
     if (!text || typeof text !== 'string') return null;
     const key = text.replace(/[。！？、，,.!?\s「」『』()（）"'…]+/g, '').trim();
     if (!key || !LOCAL_SHORT_PHRASE_TRANSLATIONS[key]) return null;
     const entry = LOCAL_SHORT_PHRASE_TRANSLATIONS[key];
     let translations = null;
-    if (Array.isArray(activeExtraLangs) && activeExtraLangs.length > 0) {
+    const langsToInclude = includeAllExtra
+        ? Object.keys(entry).filter(k => k !== 'en')
+        : (Array.isArray(activeExtraLangs) ? activeExtraLangs : []);
+    if (langsToInclude.length > 0) {
         translations = {};
-        activeExtraLangs.forEach(lang => {
+        langsToInclude.forEach(lang => {
             if (entry[lang]) translations[lang] = entry[lang];
         });
         if (Object.keys(translations).length === 0) translations = null;
@@ -8545,12 +8553,22 @@ function isIncompletePhrase(text) {
             bread: {
                 ja: "永遠の父なる神よ、わたしたちは御子イエス・キリストの御名によってあなたに願い求めます。このパンを頂くすべての人々が、御子の体の記念にこれを頂けるように、また、進んで御子の御名を受け、いつも御子を覚え、御子が与えてくださった戒めを守ることを、永遠の父なる神よ、あなたに証明して、いつも御子の御霊を受けられるように、このパンを祝福し、聖めてください。アーメン。",
                 en: "O God, the Eternal Father, we ask thee in the name of thy Son, Jesus Christ, to bless and sanctify this bread to the souls of all those who partake of it, that they may eat in remembrance of the body of thy Son, and witness unto thee, O God, the Eternal Father, that they are willing to take upon them the name of thy Son, and always remember him and keep his commandments which he has given them; that they may always have his Spirit to be with them. Amen.",
-                tl: "O Diyos, ang Amang Walang Hanggan, kami ay humihiling sa inyo sa pangalan ng inyong Anak na si Jesucristo, na basbasan at gawing banal ang tinapay na ito sa mga kaluluwa ng lahat ng yaong kakain nito, nang sila ay makakain bilang pag-alaala sa katawan ng inyong Anak, at mapatunayan sa inyo, O Diyos, ang Amang Walang Hanggan, na sila ay nakahandang taglayin sa kanilang sarili ang pangalan ng inyong Anak, at lagi siyang alalahanin at susundin ang kanyang mga kautusan na ibinigay niya sa kanila; nang sa tuwina ay mapasakanila ang kanyang Espiritu upang makasama nila. Amen."
+                tl: "O Diyos, ang Amang Walang Hanggan, kami ay humihiling sa inyo sa pangalan ng inyong Anak na si Jesucristo, na basbasan at gawing banal ang tinapay na ito sa mga kaluluwa ng lahat ng yaong kakain nito, nang sila ay makakain bilang pag-alaala sa katawan ng inyong Anak, at mapatunayan sa inyo, O Diyos, ang Amang Walang Hanggan, na sila ay nakahandang taglayin sa kanilang sarili ang pangalan ng inyong Anak, at lagi siyang alalahanin at susundin ang kanyang mga kautusan na ibinigay niya sa kanila; nang sa tuwina ay mapasakanila ang kanyang Espiritu upang makasama nila. Amen.",
+                'zh-CN': "神啊，永恒的父，我们奉您儿子耶稣基督的名，祈求您为所有领受这面包的人的灵魂祝福并圣化这面包，使他们吃的时候记得您儿子的身体，并向您，神啊，永恒的父，证明他们愿意承受您儿子的名，一直记得他，并遵守他赐给他们的诫命，使他们能一直有他的灵与他们同在。阿门。",
+                'zh-TW': "神啊，永恆的父，我們奉您兒子耶穌基督的名，祈求您為所有領受這麵包的人的靈魂祝福並聖化這麵包，使他們吃的時候記得您兒子的身體，並向您，神啊，永恆的父，證明他們願意承受您兒子的名，一直記得他，並遵守他賜給他們的誡命，使他們能一直有他的靈與他們同在。阿們。",
+                pt: "Ó Deus, Pai Eterno, nós Te rogamos em nome de Teu Filho, Jesus Cristo, que abençoes e santifiques este pão para as almas de todos os que partilharem dele, para que o comam em lembrança do corpo de Teu Filho e testifiquem a Ti, ó Deus, Pai Eterno, que desejam tomar sobre si o nome de Teu Filho e recordá-Lo sempre e guardar os mandamentos que Ele lhes deu, para que possam ter sempre consigo o Seu Espírito. Amém.",
+                es: "Oh Dios, Padre Eterno, en el nombre de Jesucristo, tu Hijo, te pedimos que bendigas y santifiques este pan para las almas de todos los que participen de él, para que lo coman en memoria del cuerpo de tu Hijo, y testifiquen ante ti, oh Dios, Padre Eterno, que están dispuestos a tomar sobre sí el nombre de tu Hijo, y a recordarle siempre, y a guardar sus mandamientos que él les ha dado, para que siempre puedan tener su Espíritu consigo. Amén.",
+                ko: "오 하나님, 영원하신 아버지시여, 우리는 당신의 아들 예수 그리스도의 이름으로 당신께 간구하옵나니, 이 빵을 취하는 모든 영혼을 위하여 이 빵을 축복하시고 성결하게 하시옵소서. 그리하여 그들이 당신 아들의 몸을 기억하며 먹고, 오 하나님, 영원하신 아버지시여, 그들이 기꺼이 당신 아들의 이름을 받들며, 항상 그를 기억하고, 그가 그들에게 주신 계명을 지키겠다는 것을 당신께 증거하게 하시며, 그리하여 항상 그의 영이 그들과 함께 하도록 하시옵소서. 아멘."
             },
             water: {
                 ja: "永遠の父なる神よ、わたしたちは御子イエス・キリストの御名によってあなたに願い求めます。この水を頂くすべての人々が、この人々のために流された御子の血の記念にこれを頂けるように、また、いつも御子を覚えていることを、永遠の父なる神よ、あなたに証明して、御子の御霊を受けられるように、この水を祝福し、聖めてください。アーメン。",
                 en: "O God, the Eternal Father, we ask thee in the name of thy Son, Jesus Christ, to bless and sanctify this water to the souls of all those who partake of it, that they may do it in remembrance of the blood of thy Son, which was shed for them; that they may witness unto thee, O God, the Eternal Father, that they do always remember him, that they may have his Spirit to be with them. Amen.",
-                tl: "O Diyos, ang Amang Walang Hanggan, kami ay humihiling sa inyo sa pangalan ng inyong Anak na si Jesucristo, na basbasan at gawing banal ang tubig na ito sa mga kaluluwa ng lahat ng yaong iinom nito, nang ito ay kanilang magawa bilang pag-alaala sa dugo ng inyong Anak, na ibinuhos para sa kanila; nang sila ay makapagpatunay sa inyo, O Diyos, ang Amang Walang Hanggan, na sila ay laging nakaaalala sa kanya, nang mapasakanila ang kanyang Espiritu upang makasama nila. Amen."
+                tl: "O Diyos, ang Amang Walang Hanggan, kami ay humihiling sa inyo sa pangalan ng inyong Anak na si Jesucristo, na basbasan at gawing banal ang tubig na ito sa mga kaluluwa ng lahat ng yaong iinom nito, nang ito ay kanilang magawa bilang pag-alaala sa dugo ng inyong Anak, na ibinuhos para sa kanila; nang sila ay makapagpatunay sa inyo, O Diyos, ang Amang Walang Hanggan, na sila ay laging nakaaalala sa kanya, nang mapasakanila ang kanyang Espiritu upang makasama nila. Amen.",
+                'zh-CN': "神啊，永恒的父，我们奉您儿子耶稣基督的名，祈求您为所有领受这水的人的灵魂祝福并圣化这水，使他们这样做的时候记得您儿子为他们所流的血，使他们能向您，神啊，永恒的父，证明他们一直记得他，使他们能有他的灵与他们同在。阿门。",
+                'zh-TW': "神啊，永恆的父，我們奉您兒子耶穌基督的名，祈求您為所有領受這水的人的靈魂祝福並聖化這水，使他們這樣做的時候記得您兒子為他們所流的血，使他們能向您，神啊，永恆的父，證明他們一直記得他，使他們能有他的靈與他們同在。阿們。",
+                pt: "Ó Deus, Pai Eterno, nós Te rogamos em nome de Teu Filho, Jesus Cristo, que abençoes e santifiques esta água para as almas de todos os que beberem dela, para que o façam em lembrança do sangue de Teu Filho, que por eles foi derramado; para que testifiquem a Ti, ó Deus, Pai Eterno, que sempre se lembram Dele, para que possam ter consigo o Seu Espírito. Amém.",
+                es: "Oh Dios, Padre Eterno, en el nombre de Jesucristo, tu Hijo, te pedimos que bendigas y santifiques esta agua para las almas de todos los que beban de ella, para que lo hagan en memoria de la sangre de tu Hijo, que por ellos se derramó; para que testifiquen ante ti, oh Dios, Padre Eterno, que siempre se acuerdan de él, para que puedan tener su Espíritu consigo. Amén.",
+                ko: "오 하나님, 영원하신 아버지시여, 우리는 당신의 아들 예수 그리스도의 이름으로 당신께 간구하옵나니, 이 물을 마시는 모든 영혼을 위하여 이 물을 축복하시고 성결하게 하시옵소서. 그리하여 그들이 자기들을 위하여 흘리신 당신 아들의 피를 기억하며 이것을 행하게 하시고, 오 하나님, 영원하신 아버지시여, 그들이 항상 그를 기억하고 있다는 것을 당신께 증거하게 하시며, 그리하여 그의 영이 그들과 함께 하도록 하시옵소서. 아멘."
             }
         };
 
@@ -8558,7 +8576,7 @@ function isIncompletePhrase(text) {
             const prayer = SACRAMENT_PRAYERS[type];
             if (!prayer) return;
             const name = type === 'bread' ? 'パンの祈り' : '水の祈り';
-            if (!confirm(`聖典公式テキスト「${name}」を聴講者へ即座に配信しますか？\n（※日本語・英語・タガログ語の公式定型文が即座に配信されます）`)) return;
+            if (!confirm(`聖典公式テキスト「${name}」を聴講者へ即座に配信しますか？\n（※全8言語の教会公式聖典テキストが即座に配信されます）`)) return;
 
             // 場面判定を聖餐の祈りに同期（ステップ3.55: 検出器内部クロージャと75秒安全タイマーも同期更新）
             if (typeof _sectionDetector !== 'undefined' && _sectionDetector && typeof _sectionDetector.setSection === 'function') {
@@ -8571,13 +8589,20 @@ function isIncompletePhrase(text) {
 
             dispatchCaption(prayer.ja, {
                 englishText: prayer.en,
-                translations: { tl: prayer.tl },
+                translations: {
+                    tl: prayer.tl,
+                    'zh-CN': prayer['zh-CN'],
+                    'zh-TW': prayer['zh-TW'],
+                    pt: prayer.pt,
+                    es: prayer.es,
+                    ko: prayer.ko
+                },
                 force: true,
                 isManual: true,
                 sectionType: 'sacrament_prayer'
             });
 
-            console.log(`[Host] 🍞 聖餐の祈り（${name}）を即時クイック配信しました。`);
+            console.log(`[Host] 🍞 聖餐の祈り（${name}）を全8言語公式テキストで即時クイック配信しました。`);
         }
 
         // ==================== 賛美歌 1〜200番 データベース & 動的ヒント注入 ====================
@@ -9151,14 +9176,14 @@ function isIncompletePhrase(text) {
             return GEMINI_SYSTEM_PROMPT_SLIM;
         }
 
-        // A-2b: 聴講者参加言語に応じた多言語教会公式用語プロンプト定義テーブル
+        // A-2b / ステップ3.57 (3-4): 聴講者参加言語に応じた多言語教会公式用語プロンプト定義テーブル（全6言語総点検反映）
         const MULTILINGUAL_LDS_GLOSSARY_HINTS = {
-            'tl': '・タガログ語 (tl): 末日聖徒イエス・キリスト教会の公式用語（聖餐=Banal na Hapunan, モルモン書=Aklat ni Mormon, 証=patotoo, 祈りの結び=Sa pangalan ni Jesucristo, Amen., 天の御父=Ama sa Langit, 贖罪=Pagbabayad-sala）を用いて自然なタガログ語訳を出力し、各文に "tl" キーで含めてください。',
-            'zh-CN': '・中国語簡体字 (zh-CN): 末日聖徒イエス・キリスト教会の公式用語（聖餐=圣餐, モルモン書=摩尔门经, 証=见证, 祈りの結び=奉耶稣基督的名，阿门。, 天の御父=天父, 贖罪=赎罪, 総大会=总会大会）を用いて自然な簡体字訳を出力し、各文に "zh-CN" キーで含めてください。',
-            'zh-TW': '・中国語繁体字 (zh-TW): 末日聖徒イエス・キリスト教会の公式用語（聖餐=聖餐, モルモン書=摩爾門經, 証=見證, 祈りの結び=奉耶穌基督的名，阿們。, 天の御父=天父, 贖罪=贖罪, 総大会=總會大會）を用いて自然な繁體字訳を出力し、各文に "zh-TW" キーで含めてください。',
-            'pt': '・ポルトガル語 (pt): 末日聖徒イエス・キリスト教会の公式用語（聖餐=Sacramento, モルモン書=Livro de Mórmon, 証=testemunho, 祈りの結び=Em nome de Jesus Cristo, Amém., 天の御父=Pai Celestial, 贖罪=Expiação, 総大会=Conferência Geral）を用いて自然なポルトガル語訳を出力し、各文に "pt" キーで含めてください。',
-            'es': '・スペイン語 (es): 末日聖徒イエス・キリスト教会の公式用語（聖餐=Santa Cena, モルモン書=Libro de Mormón, 証=testimonio, 祈りの結び=En el nombre de Jesucristo, Amén., 天の御父=Padre Celestial, 贖罪=Expiación, 総大会=Conferencia General）を用いて自然なスペイン語訳を出力し、各文に "es" キーで含めてください。',
-            'ko': '・韓国語 (ko): 末日聖徒イエス・キリスト教会の公式用語（聖餐=성찬, モルモン書=몰몬경, 証=간증, 祈りの結び=예수 그리스도의 이름으로 기도드립니다. 아멘., 天の御父=하나님 아버지, 贖罪=속죄, 総大会=연차 대회）を用いて自然な韓国語訳を出力し、各文に "ko" キーで含めてください。'
+            'tl': '・タガログ語 (tl): 末日聖徒イエス・キリスト教会の公式用語（聖餐=Banal na Hapunan, モルモン書=Aklat ni Mormon, 証=patotoo, 祈りの結び=Sa pangalan ni Jesucristo, Amen., 天の御父=Ama sa Langit, 贖罪=Pagbabayad-sala, 聖約=tipan, ワード=Ward, ステーク=Stake, ビショップ=Bishop, 扶助協会=Relief Society, 日曜学校=Sunday School, 召し=tungkulin/calling）を用いて自然なタガログ語訳を出力し、各文に "tl" キーで含めてください。',
+            'zh-CN': '・中国語簡体字 (zh-CN): 末日聖徒イエス・キリスト教会の公式用語（聖餐=圣餐, モルモン書=摩尔门经, 高価な真珠=无价珍珠, 証=见证, 祈りの結び=奉耶稣基督的名，阿门。, 天の御父=天父, 贖罪=赎罪, 総大会=总会大会, 会長/管長=会长, ワード=支会, ステーク=支联会, ビショップ=主教, 聖約=圣约, エンダウメント=恩道门, 結び固め=印证）を用いて自然な簡体字訳を出力し、各文に "zh-CN" キーで含めてください。',
+            'zh-TW': '・中国語繁体字 (zh-TW): 末日聖徒イエス・キリスト教会の公式用語（聖餐=聖餐, モルモン書=摩爾門經, 高価な真珠=無價珍珠, 証=見證, 祈りの結び=奉耶穌基督的名，阿們。, 天の御父=天父, 贖罪=贖罪, 総大会=總會大會, 会長/管長=會長, ワード=支會, ステーク=支聯會, ビショップ=主教, 聖約=聖約, エンダウメント=恩道門, 結び固め=印證）を用いて自然な繁體字訳を出力し、各文に "zh-TW" キーで含めてください。',
+            'pt': '・ポルトガル語 (pt): 末日聖徒イエス・キリスト教会の公式用語（聖餐=Sacramento, モルモン書=Livro de Mórmon, 証=testemunho, 祈りの結び=Em nome de Jesus Cristo, Amém., 天の御父=Pai Celestial, 贖罪=Expiação, 総大会=Conferência Geral, ワード=ala, ステーク=estaca, ビショップ=bispo, 召し=chamado, 聖約=convênio, エンダウメント=investidura, 結び固め=selamento）を用いて自然なポルトガル語訳を出力し、各文に "pt" キーで含めてください。',
+            'es': '・スペイン語 (es): 末日聖徒イエス・キリスト教会の公式用語（聖餐=Santa Cena, モルモン書=Libro de Mormón, 証=testimonio, 祈りの結び=En el nombre de Jesucristo, Amén., 天の御父=Padre Celestial, 贖罪=Expiación, 総大会=Conferencia General, ワード=barrio, ステーク=estaca, ビショップ=obispo, 召し=llamamiento, 聖約=convenio, エンダウメント=investidura, 結び固め=sellamiento）を用いて自然なスペイン語訳を出力し、各文に "es" キーで含めてください。',
+            'ko': '・韓国語 (ko): 末日聖徒イエス・キリスト教会の公式用語（聖餐=성찬, モルモン書=몰몬경, 証=간증, 祈りの結び=예수 그리스도의 이름으로 기도드립니다. 아멘., 天の御父=하나님 아버지, 贖罪=속죄, 総大会=연차 대회, 扶助協会=상호부조회, ワード=와드, ステーク=스테이크, ビショップ=감독, 召し=부름, 聖約=성약, エンダウメント=엔다우먼트, 結び固め=인봉）を用いて自然な韓国語訳を出力し、各文に "ko" キーで含めてください。'
         };
 
 
@@ -9461,7 +9486,7 @@ function isIncompletePhrase(text) {
             const sacredShortTermRegex = /(聖めて|清めて|祝福し|御名|贖罪|聖餐|按手|御霊|聖霊|証|神権|神殿|聖約|聖典|聖句|祈り|御父|御子|長老|ワード|ステーク|ビショップ|召し|召さ|支持|解任|復活|昇栄|慈愛|什分の一|バプテスマ|エンダウメント|結び固め)/;
             const activeExtraForShort = (isTest || typeof getActiveViewerLanguages !== 'function') ? [] : getActiveViewerLanguages();
             const localShortHits = (inputLang === 'ja' && typeof lookupLocalShortPhraseTranslation === 'function')
-                ? items.map(item => lookupLocalShortPhraseTranslation(item.preCorrected, activeExtraForShort))
+                ? items.map(item => lookupLocalShortPhraseTranslation(item.preCorrected, activeExtraForShort, true))
                 : items.map(() => null);
 
             if (!isTest && localShortHits.every(hit => !!hit)) {
@@ -12184,7 +12209,8 @@ ${fullText}`;
             }
         }
 
-        // A-4a: 聴講者の選択言語に応じて翻訳フィールドを絞り込み、通信帯域とシリアライズ負荷を削減
+        // A-4a / ステップ3.57 (3-1): 聴講者の選択言語に応じて不要な他言語キーを絞り込みつつ、
+        // フォールバック英語ピボット・言語切替再利用のため Gemini 確定済みの englishText は保持する
         function filterCaptionFieldsForLang(obj, viewerLang) {
             if (!obj || typeof obj !== 'object') return obj;
             if (!viewerLang) return { ...obj };
@@ -12197,9 +12223,6 @@ ${fullText}`;
                     filtered.translations = { [viewerLang]: obj.translations[viewerLang] };
                 } else {
                     filtered.translations = null;
-                }
-                if (obj.sourceLang !== 'en') {
-                    filtered.englishText = null;
                 }
             }
             return filtered;
@@ -12251,6 +12274,170 @@ ${fullText}`;
             }
         }
 
+        // ステップ3.57 (3-2): 途中参加・言語切替時の過去履歴をホスト側 Gemini 1回バッチで一括公式翻訳・キャッシュ配信
+        const inFlightHistoryBackfillLangs = new Set();
+        const lastHistoryBackfillAtByLang = new Map();
+        const pendingHistoryBackfillTimers = new Map();
+
+        function scheduleHostHistoryLanguageBackfill(targetLang) {
+            if (!targetLang || targetLang === 'ja' || targetLang === 'en') return;
+            if (!isGeminiAiEnabled || !geminiApiKey || !geminiApiKey.trim()) return;
+            if (!Array.isArray(transcriptHistory) || transcriptHistory.length === 0) return;
+            if (inFlightHistoryBackfillLangs.has(targetLang)) return;
+
+            const recentTargetItems = transcriptHistory
+                .filter(item => item && item.id && !item.paused && !item.isProvisional && item.text && !(item.translations && item.translations[targetLang]))
+                .slice(-15);
+            if (recentTargetItems.length === 0) return;
+
+            const now = Date.now();
+            const lastAt = lastHistoryBackfillAtByLang.get(targetLang) || 0;
+            if ((now - lastAt) < 8000) return;
+
+            // 15 RPM保護: ライブ発話バッチを最優先とし、RPM窓が混雑中または429冷却中なら2.5秒後に自動再チェック
+            while (geminiCallTimestampsWindow.length > 0 && (now - geminiCallTimestampsWindow[0]) > 60000) {
+                geminiCallTimestampsWindow.shift();
+            }
+            const isRpmCrowded = (geminiCallTimestampsWindow.length >= 12) || (now < last429CooldownUntil);
+            if (isRpmCrowded) {
+                if (!pendingHistoryBackfillTimers.has(targetLang)) {
+                    const tid = setTimeout(() => {
+                        pendingHistoryBackfillTimers.delete(targetLang);
+                        scheduleHostHistoryLanguageBackfill(targetLang);
+                    }, 2500);
+                    pendingHistoryBackfillTimers.set(targetLang, tid);
+                }
+                return;
+            }
+
+            backfillRecentHistoryForLanguage(targetLang, recentTargetItems);
+        }
+
+        async function backfillRecentHistoryForLanguage(targetLang, targetItems) {
+            if (!targetLang || !Array.isArray(targetItems) || targetItems.length === 0) return;
+            if (inFlightHistoryBackfillLangs.has(targetLang)) return;
+            inFlightHistoryBackfillLangs.add(targetLang);
+            lastHistoryBackfillAtByLang.set(targetLang, Date.now());
+
+            try {
+                const cleanKey = geminiApiKey.trim();
+                let modelName = cachedWorkingGeminiModel;
+                if (!modelName || isModelCoolingDown(modelName)) {
+                    modelName = await discoverAvailableGeminiModel(cleanKey) || 'gemini-3.1-flash-lite-preview';
+                }
+
+                const glossaryHint = (typeof MULTILINGUAL_LDS_GLOSSARY_HINTS === 'object' && MULTILINGUAL_LDS_GLOSSARY_HINTS[targetLang])
+                    ? MULTILINGUAL_LDS_GLOSSARY_HINTS[targetLang]
+                    : `末日聖徒イエス・キリスト教会の公式用語を用いて自然な ${targetLang} 訳を出力してください。`;
+
+                const payloadItems = targetItems.map(it => ({
+                    id: it.id,
+                    ja: it.text,
+                    en: it.englishText || ''
+                }));
+
+                const promptText = `あなたは末日聖徒イエス・キリスト教会（LDS Church）の公式多言語字幕翻訳者です。\n` +
+                    `以下の過去字幕リスト（各要素に id, ja, en あり）をすべて対象言語 "${targetLang}" へ翻訳し、JSON形式で返してください。\n` +
+                    `${glossaryHint}\n` +
+                    `※en（公式英訳）がある場合は、主語代名詞（he/she/they/I）や教会用語の意図を en と一致させてください。\n` +
+                    `入力データ:\n${JSON.stringify(payloadItems)}`;
+
+                const ctrl = new AbortController();
+                const tid = setTimeout(() => ctrl.abort(), 12000);
+                geminiCallTimestampsWindow.push(Date.now());
+                const url = `https://generativelanguage.googleapis.com/v1beta/models/${modelName}:generateContent`;
+
+                let res;
+                try {
+                    res = await fetch(url, {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json', 'x-goog-api-key': cleanKey },
+                        signal: ctrl.signal,
+                        body: JSON.stringify({
+                            contents: [{ role: 'user', parts: [{ text: promptText }] }],
+                            generationConfig: {
+                                temperature: 0.1,
+                                maxOutputTokens: Math.min(2500, 600 + payloadItems.length * 140),
+                                responseMimeType: 'application/json',
+                                thinkingConfig: { thinkingBudget: 0 },
+                                responseSchema: {
+                                    type: 'OBJECT',
+                                    properties: {
+                                        items: {
+                                            type: 'ARRAY',
+                                            items: {
+                                                type: 'OBJECT',
+                                                properties: {
+                                                    id: { type: 'STRING' },
+                                                    translation: { type: 'STRING' }
+                                                },
+                                                required: ['id', 'translation']
+                                            }
+                                        }
+                                    },
+                                    required: ['items']
+                                }
+                            }
+                        })
+                    });
+                    if (res.status === 400 && !ctrl.signal.aborted) {
+                        res = await fetch(url, {
+                            method: 'POST',
+                            headers: { 'Content-Type': 'application/json', 'x-goog-api-key': cleanKey },
+                            signal: ctrl.signal,
+                            body: JSON.stringify({
+                                contents: [{ role: 'user', parts: [{ text: promptText + '\n出力JSON形式: {"items": [{"id": "...", "translation": "..."}]}' }] }],
+                                generationConfig: {
+                                    temperature: 0.1,
+                                    maxOutputTokens: Math.min(2500, 600 + payloadItems.length * 140),
+                                    responseMimeType: 'application/json'
+                                }
+                            })
+                        });
+                    }
+                } finally {
+                    clearTimeout(tid);
+                }
+
+                if (!res || !res.ok) return;
+                const data = await res.json();
+                const outText = data && data.candidates && data.candidates[0] && data.candidates[0].content && data.candidates[0].content.parts && data.candidates[0].content.parts[0] && data.candidates[0].content.parts[0].text;
+                if (!outText) return;
+
+                const cleanedOut = outText.trim().replace(/^```(?:json)?\s*/i, '').replace(/\s*```$/i, '').trim();
+                const parsed = JSON.parse(cleanedOut);
+                const translatedItems = (parsed && Array.isArray(parsed.items)) ? parsed.items : [];
+                if (translatedItems.length === 0) return;
+
+                let updatedCount = 0;
+                const byId = new Map(translatedItems.map(x => [x && x.id, x && x.translation]));
+                transcriptHistory.forEach(h => {
+                    if (!h || !h.id || !byId.has(h.id)) return;
+                    const rawTrans = byId.get(h.id);
+                    if (!rawTrans || !String(rawTrans).trim()) return;
+                    const cleanTrans = applyTargetGlossary(sanitizeAiExtractedText(String(rawTrans).trim()), targetLang);
+                    if (!cleanTrans) return;
+                    if (!h.translations || typeof h.translations !== 'object') h.translations = {};
+                    h.translations[targetLang] = cleanTrans;
+                    updatedCount++;
+                });
+
+                if (updatedCount > 0) {
+                    scheduleSaveHostSession();
+                    console.log(`[Host] 🌐 途中参加・切替向け過去履歴 ${updatedCount} 件を ${targetLang} へGemini 1回バッチ翻訳しました`);
+                    peerConnections.forEach(c => {
+                        if (c && c.open && viewerLanguages.get(c) === targetLang) {
+                            sendRecentHistoryToViewer(c);
+                        }
+                    });
+                }
+            } catch (err) {
+                console.warn(`[Host] 履歴一括バックフィル (${targetLang}) スキップ:`, err && err.message ? err.message : err);
+            } finally {
+                inFlightHistoryBackfillLangs.delete(targetLang);
+            }
+        }
+
         function attachHostConnectionListeners(conn) {
             // Bug-01修正: ハンドシェイク完了(open)後に配列に追加
             conn.on('open', function() {
@@ -12288,6 +12475,7 @@ ${fullText}`;
                     updateViewerCount();
                     // 接続端末へ直近履歴（最大25件）を即時同期して歯抜け・途中参加を完全救出
                     sendRecentHistoryToViewer(conn);
+                    if (msg.lang) scheduleHostHistoryLanguageBackfill(msg.lang);
                     return;
                 }
 
@@ -12307,6 +12495,7 @@ ${fullText}`;
                     updateViewerCount();
                     // 言語切替時にもホスト保持の最新翻訳履歴（translations/englishText）を即時再同期
                     sendRecentHistoryToViewer(conn);
+                    scheduleHostHistoryLanguageBackfill(msg.lang);
                 }
             });
 
@@ -14540,7 +14729,8 @@ ${fullText}`;
                         const textForEn = (resObj && resObj.ja) ? String(resObj.ja).trim() : '';
                         if (!textForEn) return;
                         try {
-                            const fallbackEn = await translateText(textForEn, 'en', batchSourceLang);
+                            const srcForEnFallback = (resObj && resObj.ja) ? 'ja' : batchSourceLang;
+                            const fallbackEn = await translateText(textForEn, 'en', srcForEnFallback);
                             if (resObj) resObj.en = fallbackEn;
                             // ステップ3.56 (2-1): 短文スキップ等で en: null だった直近文脈へ後補填英訳をバックフィル反映
                             if (fallbackEn && typeof updateRecentContextTranslation === 'function') {
@@ -16198,12 +16388,13 @@ ${fullText}`;
                 } else if (directTranslation) {
                     mainText = directTranslation;
                     subText = data.text || data.originalText || '';
-                } else if (data.text) {
+                } else if (data.text || data.englishText) {
+                    const fallbackPick = pickFallbackTranslationSource(data.text, data.englishText, targetLang, effectiveSourceLang);
                     try {
-                        mainText = await translateText(data.text, targetLang, effectiveSourceLang);
-                        subText = data.text;
+                        mainText = fallbackPick.srcText ? await translateText(fallbackPick.srcText, targetLang, fallbackPick.srcLang) : (data.text || '');
+                        subText = fallbackPick.sub || data.text || '';
                     } catch (e) {
-                        mainText = data.text;
+                        mainText = data.text || data.englishText || '';
                     }
                 }
 
@@ -16286,9 +16477,10 @@ ${fullText}`;
                         }
                     }
                 } else {
-                    // 確定字幕またはAI無効時のクライアント翻訳フォールバック
+                    // 確定字幕またはAI無効時のクライアント翻訳フォールバック（ステップ3.57 3-1: 英語ピボット優先）
+                    const fallbackPick = pickFallbackTranslationSource(data.text, data.englishText || (card ? card.dataset.enText : ''), targetLang, effectiveSourceLang);
                     try {
-                        const translated = await translateText(data.text, targetLang, effectiveSourceLang);
+                        const translated = fallbackPick.srcText ? await translateText(fallbackPick.srcText, targetLang, fallbackPick.srcLang) : data.text;
                         if (jaTextEl) jaTextEl.textContent = translated;
                         if (enTextEl) {
                             enTextEl.innerHTML = formatJapaneseWithBudouX(data.text);
@@ -16322,16 +16514,18 @@ ${fullText}`;
             }
         }
 
+        // ステップ3.57 (3-3): 履歴同期を完全非ブロッキング化し、過去25件の翻訳中でもリアルタイム新着字幕が1msも止まらないように刷新
         async function processViewerSyncHistoryPacket(data) {
             if (!data || !Array.isArray(data.history)) return;
             const targetLang = targetLangSelect ? targetLangSelect.value : 'en';
-            let hasUpdatedExisting = false;
+            let needsBackgroundRerender = false;
+
             for (const item of data.history) {
                 if (!item || !item.id) continue;
                 clearViewerProvisionalCaption(item.id);
                 const exists = viewerCaptionFeed ? viewerCaptionFeed.querySelector(`[data-caption-id="${item.id}"]`) : null;
                 if (exists) {
-                    // 既に画面に存在する場合でも、新しい言語の翻訳データがあればデータセットを更新
+                    // 既に画面に存在する場合でも、ホスト側Geminiバックフィル等の新しい翻訳データがあればデータセットを更新
                     let updated = false;
                     if (item.englishText && exists.dataset.enText !== item.englishText) {
                         exists.dataset.enText = item.englishText;
@@ -16344,31 +16538,40 @@ ${fullText}`;
                             updated = true;
                         }
                     }
-                    if (updated) hasUpdatedExisting = true;
+                    if (updated) needsBackgroundRerender = true;
                     continue; // 二重追加はしない
                 }
 
                 let mainText = item.text || '';
                 let subText = '';
+                const srcLang = item.sourceLang || 'ja';
+
                 if (targetLang === 'ja') {
                     mainText = item.text || '';
-                    subText = item.englishText || ((item.sourceLang && item.sourceLang !== 'ja') ? (item.originalText || '') : '');
+                    subText = item.englishText || ((srcLang !== 'ja') ? (item.originalText || '') : '');
                 } else if (targetLang === 'en' && item.englishText) {
                     mainText = item.englishText;
                     subText = item.text || '';
                 } else if (item.translations && item.translations[targetLang]) {
                     mainText = item.translations[targetLang];
                     subText = item.text || '';
-                } else if (item.text) {
-                    try {
-                        mainText = await translateText(item.text, targetLang, item.sourceLang || 'ja');
-                        subText = item.text;
-                    } catch(e) {
-                        mainText = item.text;
+                } else {
+                    // 同期キャッシュにあれば0ms即描画、無ければ英語/原文で即座に枠だけ描画しバックグラウンド翻訳へ委任（キュー非ブロック）
+                    const pick = pickFallbackTranslationSource(item.text, item.englishText, targetLang, srcLang);
+                    const cached = pick.srcText ? getCachedTranslation(pick.srcText, targetLang, pick.srcLang) : null;
+                    if (cached) {
+                        mainText = cached;
+                        subText = pick.sub || item.text || '';
+                    } else {
+                        mainText = item.englishText || item.text || '';
+                        subText = (item.englishText && item.text && item.englishText !== item.text) ? item.text : '';
+                        if (targetLang !== srcLang && pick.srcText) {
+                            needsBackgroundRerender = true;
+                        }
                     }
                 }
 
-                appendViewerCaption(mainText, subText, item.timestamp || '', item.sourceLang || 'ja', item.id, false, item.text, item.englishText, item.translations);
+                appendViewerCaption(mainText, subText, item.timestamp || '', srcLang, item.id, false, item.text, item.englishText, item.translations);
                 const cardEl = viewerCaptionFeed ? viewerCaptionFeed.querySelector(`[data-caption-id="${item.id}"]`) : null;
                 if (cardEl && item.isAiApplied) {
                     const badgeEl = cardEl.querySelector('.caption-status-badge');
@@ -16376,8 +16579,12 @@ ${fullText}`;
                 }
             }
 
-            if (hasUpdatedExisting) {
-                await rerenderExistingViewerCards(targetLang, viewerRenderGeneration);
+            // viewerCaptionQueue をブロックせず、世代トークンを更新してバックグラウンドで最新カードから順次反映
+            if (needsBackgroundRerender) {
+                const bgGen = ++viewerRenderGeneration;
+                Promise.resolve().then(() => rerenderExistingViewerCards(targetLang, bgGen)).catch(err => {
+                    console.warn('[Viewer] 履歴バックグラウンド翻訳エラー:', err);
+                });
             }
         }
 
@@ -16859,6 +17066,28 @@ ${fullText}`;
             return false;
         }
 
+        // ステップ3.57 (3-1): クライアント機械翻訳フォールバック時の最適ソース言語を選択
+        // 欧米・タガログ語系（tl / es / pt）でGemini確定済みの英語訳(enText)がある場合は、主語・教会用語が解決済みの英語ピボットを優先
+        const ENGLISH_PIVOT_TARGET_LANGS = new Set(['tl', 'es', 'pt']);
+        function pickFallbackTranslationSource(jaText, enText, targetLang, sourceLang = 'ja') {
+            const ja = (jaText && typeof jaText === 'string') ? jaText.trim() : '';
+            const en = (enText && typeof enText === 'string') ? enText.trim() : '';
+            const srcLang = (sourceLang || 'ja').trim();
+            if (targetLang === 'en') {
+                return ja ? { srcText: ja, srcLang: srcLang === 'en' ? 'en' : 'ja', sub: ja } : { srcText: en, srcLang: 'en', sub: '' };
+            }
+            if (en && ENGLISH_PIVOT_TARGET_LANGS.has(targetLang)) {
+                return { srcText: en, srcLang: 'en', sub: ja || en };
+            }
+            if (ja) {
+                return { srcText: ja, srcLang: srcLang || 'ja', sub: ja };
+            }
+            if (en) {
+                return { srcText: en, srcLang: 'en', sub: en };
+            }
+            return { srcText: '', srcLang: srcLang || 'ja', sub: '' };
+        }
+
         async function translateText(text, targetLang, sourceLang = 'ja') {
 
             if (!text || !text.trim()) return text;
@@ -16880,74 +17109,14 @@ ${fullText}`;
 
             let rawTranslation = text;
 
-
-
+            // ステップ3.57 (3-1): 第1優先を Google Translate (client=gtx・神経網翻訳・高速高精度) に切り替え、MyMemory を第2フォールバックへ
             const controller1 = new AbortController();
             const timer1 = setTimeout(() => controller1.abort(), TRANSLATE_TIMEOUT_MS);
             try {
 
-                const myMemoryUrl = `https://api.mymemory.translated.net/get?q=${encodeURIComponent(text)}&langpair=${encodeURIComponent(srcLang)}|${encodeURIComponent(targetLang)}&de=lds.church.caption@example.com`;
+                const gtxUrl = `https://translate.googleapis.com/translate_a/single?client=gtx&sl=${encodeURIComponent(srcLang)}&tl=${encodeURIComponent(targetLang)}&dt=t&q=${encodeURIComponent(text)}`;
 
-                const res = await fetch(myMemoryUrl, { signal: controller1.signal });
-
-                if (!res.ok) {
-                    throw new Error(`MyMemory HTTP ${res.status}`);
-                }
-
-                const data = await res.json();
-                const statusNum = Number(data && data.responseStatus);
-                const candidateText = (data && data.responseData && data.responseData.translatedText)
-                    ? String(data.responseData.translatedText)
-                    : '';
-
-                // HTTP・responseStatus 200 かつ警告文・XLIFFタグ汚染・記号のみ異常訳でない場合のみキャッシュ＆返却
-                if (statusNum === 200 && !isInvalidExternalTranslation(candidateText, text)) {
-
-                    rawTranslation = candidateText;
-
-                    const finalResult = applyTargetGlossary(rawTranslation, targetLang);
-
-                    translationCache.set(cacheKey, finalResult);
-
-                    if (translationCache.size > MAX_TRANSLATION_CACHE) {
-
-                        const firstKey = translationCache.keys().next().value;
-
-                        translationCache.delete(firstKey);
-
-                    }
-
-                    return finalResult;
-
-                } else if (statusNum === 200 && candidateText) {
-                    console.warn('[translateText] MyMemoryの異常応答（XLIFFタグ混入/記号のみ等）を棄却しフォールバックします:', candidateText.slice(0, 80));
-                }
-
-            } catch (err) {
-
-                if (err.name === 'AbortError') {
-
-                    console.warn('MyMemory translation timed out');
-
-                } else {
-
-                    console.warn('MyMemory Translation failed:', err);
-
-                }
-
-            } finally {
-                clearTimeout(timer1);
-            }
-
-
-
-            const controller2 = new AbortController();
-            const timer2 = setTimeout(() => controller2.abort(), TRANSLATE_TIMEOUT_MS);
-            try {
-
-                const fallbackUrl = `https://translate.googleapis.com/translate_a/single?client=gtx&sl=${encodeURIComponent(srcLang)}&tl=${encodeURIComponent(targetLang)}&dt=t&q=${encodeURIComponent(text)}`;
-
-                const res = await fetch(fallbackUrl, { signal: controller2.signal });
+                const res = await fetch(gtxUrl, { signal: controller1.signal });
 
                 if (!res.ok) {
                     throw new Error(`Google Translate proxy HTTP ${res.status}`);
@@ -16985,6 +17154,65 @@ ${fullText}`;
 
                 } else {
 
+                    console.warn('Google Translate proxy failed, falling back to MyMemory:', err);
+
+                }
+
+            } finally {
+                clearTimeout(timer1);
+            }
+
+
+
+            const controller2 = new AbortController();
+            const timer2 = setTimeout(() => controller2.abort(), TRANSLATE_TIMEOUT_MS);
+            try {
+
+                const myMemoryUrl = `https://api.mymemory.translated.net/get?q=${encodeURIComponent(text)}&langpair=${encodeURIComponent(srcLang)}|${encodeURIComponent(targetLang)}&de=lds.church.caption@example.com`;
+
+                const res = await fetch(myMemoryUrl, { signal: controller2.signal });
+
+                if (!res.ok) {
+                    throw new Error(`MyMemory HTTP ${res.status}`);
+                }
+
+                const data = await res.json();
+                const statusNum = Number(data && data.responseStatus);
+                const candidateText = (data && data.responseData && data.responseData.translatedText)
+                    ? String(data.responseData.translatedText)
+                    : '';
+
+                // HTTP・responseStatus 200 かつ警告文・XLIFFタグ汚染・記号のみ異常訳でない場合のみキャッシュ＆返却
+                if (statusNum === 200 && !isInvalidExternalTranslation(candidateText, text)) {
+
+                    rawTranslation = candidateText;
+
+                    const finalResult = applyTargetGlossary(rawTranslation, targetLang);
+
+                    translationCache.set(cacheKey, finalResult);
+
+                    if (translationCache.size > MAX_TRANSLATION_CACHE) {
+
+                        const firstKey = translationCache.keys().next().value;
+
+                        translationCache.delete(firstKey);
+
+                    }
+
+                    return finalResult;
+
+                } else if (statusNum === 200 && candidateText) {
+                    console.warn('[translateText] MyMemoryの異常応答（XLIFFタグ混入/記号のみ等）を棄却します:', candidateText.slice(0, 80));
+                }
+
+            } catch (err) {
+
+                if (err.name === 'AbortError') {
+
+                    console.warn('MyMemory translation timed out');
+
+                } else {
+
                     console.error('All translation attempts failed:', err);
 
                 }
@@ -17005,32 +17233,47 @@ ${fullText}`;
         // ラテン文字系言語（部分一致による単語破壊防止のため前後文字境界ガードを適用）
         const LATIN_BOUNDARY_LANGS = new Set(['en', 'tl', 'pt', 'es']);
 
+        // ステップ3.57 (3-4): ターゲット値恒等保護＋1パス最長一致正規表現に刷新（文字増殖の完全防止）
         function applyTargetGlossary(text, lang) {
-
             if (!text || !TARGET_GLOSSARY[lang]) return text;
-
-            let result = text;
-
-            const dict = TARGET_GLOSSARY[lang];
-
-            const keys = Object.keys(dict).sort((a, b) => b.length - a.length);
-            const useWordBoundary = LATIN_BOUNDARY_LANGS.has(lang);
-
-            for (const key of keys) {
-
-                const val = dict[key];
-                const escaped = escapeRegExp(key);
-                const pattern = useWordBoundary
-                    ? `(?<![A-Za-z0-9\\u00C0-\\u024F])${escaped}(?![A-Za-z0-9\\u00C0-\\u024F])`
-                    : escaped;
-                const regex = new RegExp(pattern, 'gi');
-
-                result = result.replace(regex, val);
-
+            const rawDict = TARGET_GLOSSARY[lang];
+            const protectedDict = {};
+            const existingLowerKeys = new Set();
+            const nonIdentityEntries = [];
+            for (const [k, v] of Object.entries(rawDict)) {
+                if (!k || !k.trim() || typeof v !== 'string') continue;
+                protectedDict[k] = v;
+                const lk = k.toLowerCase();
+                existingLowerKeys.add(lk);
+                if (v.trim() && lk !== v.toLowerCase()) nonIdentityEntries.push([k, v]);
             }
+            const targetValues = new Set(nonIdentityEntries.map(([, v]) => v));
+            targetValues.forEach(targetVal => {
+                const lt = targetVal.toLowerCase();
+                if (existingLowerKeys.has(lt)) return;
+                if (nonIdentityEntries.some(([k]) => lt.includes(k.toLowerCase()) && k.length < targetVal.length)) {
+                    protectedDict[targetVal] = targetVal;
+                    existingLowerKeys.add(lt);
+                }
+            });
 
-            return result;
+            const keys = Object.keys(protectedDict);
+            if (keys.length === 0) return text;
+            keys.sort((a, b) => b.length - a.length);
 
+            const lookup = {};
+            keys.forEach(k => { lookup[k.toLowerCase()] = protectedDict[k]; });
+
+            const useWordBoundary = LATIN_BOUNDARY_LANGS.has(lang);
+            const alternation = keys.map(k => escapeRegExp(k)).join('|');
+            const pattern = useWordBoundary
+                ? `(?<![A-Za-z0-9\\u00C0-\\u024F])(?:${alternation})(?![A-Za-z0-9\\u00C0-\\u024F])`
+                : `(?:${alternation})`;
+            const regex = new RegExp(pattern, 'gi');
+            return text.replace(regex, (match) => {
+                const lower = match.toLowerCase();
+                return lookup[lower] !== undefined ? lookup[lower] : match;
+            });
         }
 
 
@@ -17555,19 +17798,15 @@ ${fullText}`;
                 } else {
                     if (trans && trans[newLang]) {
                         applyCardVisual(card, trans[newLang], ja || en || '', en);
-                    } else if (ja) {
-                        const cached = getCachedTranslation(ja, newLang, 'ja');
-                        if (cached) {
-                            applyCardVisual(card, cached, ja, en);
-                        } else {
-                            pendingJobs.push({ card, srcText: ja, srcLang: 'ja', sub: ja, baseEn: en });
-                        }
-                    } else if (en) {
-                        const cached = getCachedTranslation(en, newLang, 'en');
-                        if (cached) {
-                            applyCardVisual(card, cached, en, en);
-                        } else {
-                            pendingJobs.push({ card, srcText: en, srcLang: 'en', sub: en, baseEn: en });
+                    } else {
+                        const pick = pickFallbackTranslationSource(ja, en, newLang, 'ja');
+                        if (pick.srcText) {
+                            const cached = getCachedTranslation(pick.srcText, newLang, pick.srcLang);
+                            if (cached) {
+                                applyCardVisual(card, cached, pick.sub, en);
+                            } else {
+                                pendingJobs.push({ card, srcText: pick.srcText, srcLang: pick.srcLang, sub: pick.sub, baseEn: en });
+                            }
                         }
                     }
                 }
