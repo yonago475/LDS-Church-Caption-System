@@ -4100,15 +4100,17 @@ function extractJsonFromAiResponse(raw) {
 
             if (parsed && typeof parsed === 'object') {
 
-                // バッチ形式: {"sentences": [{ja, en, ...}, ...]}
+                // バッチ形式: {"sentences": [{ja, en, ...}, ...]}（先頭要素が空でも後続に有効要素があれば正規JSONパースで救出）
 
-                if (Array.isArray(parsed.sentences) && parsed.sentences.length > 0 && parsed.sentences[0].ja) {
+                if (Array.isArray(parsed.sentences) && parsed.sentences.length > 0 && parsed.sentences.some(s => s && s.ja)) {
 
-                    return {
+                    const normalizedSentences = parsed.sentences.map(normalizeParsedSentenceObj).filter(Boolean);
 
-                        sentences: parsed.sentences.map(normalizeParsedSentenceObj).filter(Boolean)
+                    if (normalizedSentences.length > 0) {
 
-                    };
+                        return { sentences: normalizedSentences };
+
+                    }
 
                 }
 
@@ -7600,6 +7602,7 @@ function isIncompletePhrase(text) {
                         `・タイムアウト/エラー: ${aiStats.aiTimeouts} / ${aiStats.aiErrors} 件\n` +
                         `・Live API 再接続回数: 計 ${totalReconnects} 回 (アーメン計画: ${liveReconnectStats.amenCount}回, 寿命予防: ${liveReconnectStats.proactiveCount || 0}回, 沈黙予防: ${liveReconnectStats.silenceCount}回, 突発復旧/切替: ${liveReconnectStats.unexpectedCount}回)\n` +
                         `・Live API 認識モデル設定: モード=${selectedLiveAsrModelMode} / 現在稼働=${activeLiveAsrModelInfo ? `${activeLiveAsrModelInfo.label}${activeLiveAsrModelInfo.isFallback ? ' (自動退避)' : ''}` : '停止中または未接続'}\n` +
+                        `・Live 1 内部思考(CoT)自動浄化/遮断: ${typeof liveCoTStrippedCount !== 'undefined' ? liveCoTStrippedCount : 0} 件\n` +
                         `・Live セッション切替平均速度: ${avgReconnectMs} ms\n` +
                         `・セッション稼働時間: 約 ${elapsedMins} 分\n` +
                         `==================================================\n` +
@@ -9113,7 +9116,7 @@ function isIncompletePhrase(text) {
 
 8. 英語の教会用語: 聖餐=Sacrament, 贖罪=Atonement, 証=testimony, バプテスマ=baptism, 天の御父=Heavenly Father, 御名=name, 聖典=scriptures, 安息日=Sabbath day, 神殿=temple, 伝道=missionary work, 改宗=conversion, 聖約=covenant, 教義=doctrine, 総大会=general conference, 大管長=President, 監督=bishop, 定員会=quorum, ステーク=stake, ワード=ward, 扶助協会=Relief Society, 初等協会=Primary, セミナリー=seminary, 柔和=meekness, 贖い=redemption, 昇栄=exaltation, 御霊=the Spirit, 聖霊=the Holy Ghost, モルモン書=the Book of Mormon, 教義と聖約=the Doctrine and Covenants, 高価な真珠=the Pearl of Great Price, 知恵の言葉=the Word of Wisdom, 救いの計画=the plan of salvation, 鉄の棒=the iron rod, 命の木=the tree of life, リアホナ=the Liahona, ゲツセマネ=Gethsemane, 主=the Lord, キリスト=Christ, 宣教師=missionary/missionaries, 奉仕宣教師=service missionary/service missionaries, 奉仕宣教師アドバイザー=service missionary advisor, 路上伝道/ストリーティング=streeting, 戸別訪問/ハウス・ツー・ハウス=house-to-house tracting, 信仰箇条=the Articles of Faith, 什分の一=tithing, 什分の一の律法=the law of tithing, 什分の一献金=tithing/tithes, 日の栄え=celestial, 日の栄えの王国=the celestial kingdom, 日の栄えの考え方=a celestial mindset, 月の栄え=terrestrial, 星の栄え=telestial, 純潔の律法=the law of chastity, 支持/支持する=sustain, 解任/解任された=release / has been released, 召された=has been called, 手を挙げてその意を表す=manifest by the uplifted hand (signify by the uplifted hand), 反対の方=those opposed, ビジネス(教会の務め)=ward business / church business, 提議=proposal / propose, 感謝の意を表す=express appreciation
 
-9. 【省略主語・代名詞（I / he / she / they / we）の一貫性ロック】: 日本語では主語や目的語が頻繁に省略されるため、英語訳の代名詞（I / me / he / him / she / her / they / we）を決める際は必ず【直前の発話文脈】の登場人物と [EN: ...] の代名詞を確認し、人物の性別・単複・一人称／三人称を取り違えないこと（例: 直前まで姉妹の体験を語っている流れでの「肩を叩いて声をかけてくださいました」は me ではなく her、「思ったそうです」は he ではなく she に統一する）。
+9. 【省略主語・代名詞（I / he / she / they / we）の一貫性ロック（主題人物アンカー維持）】: 日本語では主語や目的語が頻繁に省略されるため、英語訳の代名詞（I / me / he / him / she / her / they / we）を決める際は必ず【直前の発話文脈】の登場人物と [EN: ...] の代名詞を確認し、人物の性別・単複・一人称／三人称を取り違えないこと（例: 直前まで息子・ある子・兄弟・姉妹の体験を語っている流れでは、途中に非人称文やバッチ区切りを挟んでも、話者が明示的に「私は」等へ話題を切り替えるまで三人称の he / she / they を維持し、安易に一人称 I へ戻さないこと。また同一バッチ内の複数文でも前文の主語を後続の省略主語へ引き継ぐこと）。
 
 10. 【言い淀み・自己言い直しの洗練（礼拝字幕スタイル）】: 話者が言い淀んだり直後に言い直した箇所（例: 「神殿の道を、あ、聖約の道を進む」→「聖約の道を進む」、「また実習生は互いに、また末日聖徒は互いに」→「また末日聖徒は互いに」、「どのに行きたいと、どの神殿に行きたい」→「どの神殿に行きたい」）は、言い間違い・直前の誤認識側を削ぎ落として訂正後の本旨だけを残し、冗長なフィラー（「えっと」「あの」「まあ」「なんか」「〜っていうテーマなんですけど」）も礼拝字幕として読みやすく自然な日本語・英訳へ整えること（ただし話者が述べた事実・修飾・並列表現は省略しない）。
 
@@ -9160,8 +9163,8 @@ function isIncompletePhrase(text) {
 
 
 
-        // 直近の確定発話履歴（最大5件・日英ペア）を保持するコンテキストウィンドウ（ステップ3.45）
-        const MAX_RECENT_CONTEXT_ITEMS = 5;
+        // 直近の確定発話履歴（最大10件・日英ペア）を保持するコンテキストウィンドウ（ステップ3.45 / 3.56 2-1拡大）
+        const MAX_RECENT_CONTEXT_ITEMS = 10;
         let recentContextHistory = [];
 
         function pushRecentContextEntry(jaText, enText = null) {
@@ -9172,6 +9175,21 @@ function isIncompletePhrase(text) {
             while (recentContextHistory.length > MAX_RECENT_CONTEXT_ITEMS) {
                 recentContextHistory.shift();
             }
+        }
+
+        // ステップ3.56 (2-1): 短文スキップ等で en: null のまま登録された直近文脈へ、後補填された英訳をバックフィル反映
+        function updateRecentContextTranslation(jaText, enText) {
+            const ja = (jaText && typeof jaText === 'string') ? jaText.trim() : '';
+            const en = (enText && typeof enText === 'string') ? enText.trim() : '';
+            if (!ja || !en) return false;
+            for (let i = recentContextHistory.length - 1; i >= 0; i--) {
+                const entry = recentContextHistory[i];
+                if (entry && entry.ja === ja && !entry.en) {
+                    entry.en = en;
+                    return true;
+                }
+            }
+            return false;
         }
 
         function formatRecentContextForPrompt(entries, limit = MAX_RECENT_CONTEXT_ITEMS) {
@@ -9209,6 +9227,50 @@ function isIncompletePhrase(text) {
 
         // サーキットブレーカー（モデル別クールダウン管理: タイムアウト/503/429を検知したモデルを3分間一時除外）
         const modelCooldownMap = new Map(); // modelName -> timestamp (クールダウン終了時刻)
+        // ステップ3.56 (2-2): モデル別の generationConfig 非対応レベル学習マップ（0:フル, 1:JSON MIMEのみ, 2:プレーン）
+        const modelUnsupportedConfigMap = new Map();
+
+        function buildGeminiGenerationConfig(maxTokens, activeExtraLangs = [], downgradeLevel = 0) {
+            if (downgradeLevel >= 2) {
+                return { temperature: 0.1, maxOutputTokens: maxTokens };
+            }
+            if (downgradeLevel === 1) {
+                return { temperature: 0.1, maxOutputTokens: maxTokens, responseMimeType: "application/json" };
+            }
+            const itemProperties = {
+                ja: { type: "STRING" },
+                en: { type: "STRING" }
+            };
+            const requiredFields = ["ja", "en"];
+            if (Array.isArray(activeExtraLangs)) {
+                activeExtraLangs.forEach(lang => {
+                    if (lang && !itemProperties[lang]) {
+                        itemProperties[lang] = { type: "STRING" };
+                        requiredFields.push(lang);
+                    }
+                });
+            }
+            return {
+                temperature: 0.1,
+                maxOutputTokens: maxTokens,
+                responseMimeType: "application/json",
+                thinkingConfig: { thinkingBudget: 0 },
+                responseSchema: {
+                    type: "OBJECT",
+                    properties: {
+                        sentences: {
+                            type: "ARRAY",
+                            items: {
+                                type: "OBJECT",
+                                properties: itemProperties,
+                                required: requiredFields
+                            }
+                        }
+                    },
+                    required: ["sentences"]
+                }
+            };
+        }
         function isModelCoolingDown(name) {
             const until = modelCooldownMap.get(name);
             return !!(until && Date.now() < until);
@@ -9395,7 +9457,8 @@ function isIncompletePhrase(text) {
             // ③ RPM混雑時のみ従来通り無料枠保護のためスキップ（定型句ヒット項目は0msマップ訳を適用）
             const inputLang = currentInputLanguage || 'ja';
             const minLen = (inputLang === 'en' || inputLang === 'tl') ? 12 : 8;
-            const sacredShortTermRegex = /(聖めて|清めて|祝福し|御名|贖罪|聖餐|按手|御霊|聖霊)/;
+            // ステップ3.56 (2-3): 機械翻訳に落ちると誤訳されやすい教会中核用語を短文優先AIホワイトリストへ拡充
+            const sacredShortTermRegex = /(聖めて|清めて|祝福し|御名|贖罪|聖餐|按手|御霊|聖霊|証|神権|神殿|聖約|聖典|聖句|祈り|御父|御子|長老|ワード|ステーク|ビショップ|召し|召さ|支持|解任|復活|昇栄|慈愛|什分の一|バプテスマ|エンダウメント|結び固め)/;
             const activeExtraForShort = (isTest || typeof getActiveViewerLanguages !== 'function') ? [] : getActiveViewerLanguages();
             const localShortHits = (inputLang === 'ja' && typeof lookupLocalShortPhraseTranslation === 'function')
                 ? items.map(item => lookupLocalShortPhraseTranslation(item.preCorrected, activeExtraForShort))
@@ -9612,14 +9675,16 @@ function isIncompletePhrase(text) {
             let candidateModels = [];
             if (validDiscoveredFlash.length > 0) {
                 candidateModels = [...validDiscoveredFlash];
-                // ユーザー指定モデルが発見一覧に未掲載でも直接テストできるよう先頭に追加
-                const selectedTargetName = preferredGeminiModelMode === '3.5-flash-lite' ? 'gemini-3.5-flash-lite'
-                                         : preferredGeminiModelMode === '3.8-flash' ? 'gemini-3.8-flash'
-                                         : preferredGeminiModelMode === '3.5-flash' ? 'gemini-3.5-flash'
-                                         : preferredGeminiModelMode === 'quality' ? 'gemini-2.5-flash'
-                                         : 'gemini-3.1-flash-lite';
-                if (selectedTargetName && !candidateModels.some(m => m.includes(selectedTargetName)) && !isModelCoolingDown(selectedTargetName)) {
-                    candidateModels.unshift(selectedTargetName);
+                // ステップ3.56 (2-2): 未公開モデル名の直接試行は接続テスト時（isTest）のみ許可し、本番バッチでの無駄な404枠消費を防止
+                if (isTest) {
+                    const selectedTargetName = preferredGeminiModelMode === '3.5-flash-lite' ? 'gemini-3.5-flash-lite'
+                                             : preferredGeminiModelMode === '3.8-flash' ? 'gemini-3.8-flash'
+                                             : preferredGeminiModelMode === '3.5-flash' ? 'gemini-3.5-flash'
+                                             : preferredGeminiModelMode === 'quality' ? 'gemini-2.5-flash'
+                                             : 'gemini-3.1-flash-lite';
+                    if (selectedTargetName && !candidateModels.some(m => m.includes(selectedTargetName)) && !isModelCoolingDown(selectedTargetName)) {
+                        candidateModels.unshift(selectedTargetName);
+                    }
                 }
             } else {
                 candidateModels = [...dynamicPriorityOrder];
@@ -9717,7 +9782,7 @@ function isIncompletePhrase(text) {
                     return item.preCorrected;
                 }).join('\n===\n');
 
-                userPrompt += `【今回の発話（校正対象）】\n${batchInput}\n\n※最重要ルール:\n1. 出力の "sentences" 配列には【直前の発話文脈】を含めず、【今回の発話（校正対象）】のみを出力してください。原則として入力と同じ ${items.length} 個の1対1出力としますが、今回の入力内に未完の断片とその後続文が連続して含まれている場合は、それらを自然な1つの完全な文へ結合して出力しても構いません。\n2. 【英語翻訳の全要素必須】: 出力配列の全要素に必ず "ja"（日本語校正文）と "en"（教会の公式英語用語を用いた格調高い英訳）の両方を100%揃えて出力してください。"en" の省略・空文字・nullは絶対に厳禁です。\n3. 【未完入力の創作厳禁】: 入力が単独またはバッチ末尾で文の途中のまま切れている場合（後続の文が今回の入力に含まれていない場合）は、話者が述べていない架空の述語や事実（例: 「〜に感謝しています」「〜年通いました」「〜恵みを感じました」等）を勝手に創作して完結させてはなりません。発話された語句の範囲のみを自然な表現・英訳に整えて出力してください。`;
+                userPrompt += `【今回の発話（校正対象）】\n${batchInput}\n\n※最重要ルール:\n1. 出力の "sentences" 配列には【直前の発話文脈】を含めず、【今回の発話（校正対象）】のみを出力してください。原則として入力と同じ ${items.length} 個の1対1出力としますが、今回の入力内に未完の断片とその後続文が連続して含まれている場合は、それらを自然な1つの完全な文へ結合して出力しても構いません。\n2. 【英語翻訳の全要素必須 ＆ 主題人物の維持】: 出力配列の全要素に必ず "ja"（日本語校正文）と "en"（教会の公式英語用語を用いた格調高い英訳）の両方を100%揃えて出力してください。"en" の省略・空文字・nullは絶対に厳禁です。また、直前文脈や同一バッチ内で三人称の登場人物（息子・家族・兄弟姉妹等）の体験が続いている間は、途中に非人称文が入っても話者が明示的に話題を変えるまで he/she/they を維持し、安易に I へ戻さないでください。\n3. 【未完入力の創作厳禁】: 入力が単独またはバッチ末尾で文の途中のまま切れている場合（後続の文が今回の入力に含まれていない場合）は、話者が述べていない架空の述語や事実（例: 「〜に感謝しています」「〜年通いました」「〜恵みを感じました」等）を勝手に創作して完結させてはなりません。発話された語句の範囲のみを自然な表現・英訳に整えて出力してください。`;
 
                 // 賛美歌の発表が含まれている場合、該当曲の日英対照データを動的注入
                 const hymnHint = getDynamicHymnHint(batchInput);
@@ -9770,6 +9835,23 @@ function isIncompletePhrase(text) {
 
                     try {
                         const url = `https://generativelanguage.googleapis.com/${apiVer}/models/${modelName}:generateContent`;
+                        // ステップ3.56 (2-2): モデル別の非対応設定レベル（0: フル思考オフ+スキーマ, 1: JSON MIMEのみ, 2: プレーン）に応じて安全送信
+                        let configLevel = (typeof modelUnsupportedConfigMap !== 'undefined' && modelUnsupportedConfigMap.has(modelName))
+                            ? modelUnsupportedConfigMap.get(modelName)
+                            : 0;
+                        const makeBody = (level) => JSON.stringify({
+                            systemInstruction: {
+                                parts: [{ text: activeSystemPrompt }]
+                            },
+                            contents: [
+                                {
+                                    role: 'user',
+                                    parts: [{ text: userPrompt }]
+                                }
+                            ],
+                            generationConfig: buildGeminiGenerationConfig(maxTokens, activeExtraLangs, level)
+                        });
+
                         let response = await fetch(url, {
                             method: 'POST',
                             headers: {
@@ -9777,27 +9859,16 @@ function isIncompletePhrase(text) {
                                 'x-goog-api-key': cleanKey
                             },
                             signal: modelController.signal,
-                            body: JSON.stringify({
-                                systemInstruction: {
-                                    parts: [{ text: activeSystemPrompt }]
-                                },
-                                contents: [
-                                    {
-                                        role: 'user',
-                                        parts: [{ text: userPrompt }]
-                                    }
-                                ],
-                                generationConfig: {
-                                    temperature: 0.1,
-                                    maxOutputTokens: maxTokens,
-                                    responseMimeType: "application/json"
-                                }
-                            })
+                            body: makeBody(configLevel)
                         });
 
-                        // HTTP 400 (Bad Request) 時のフォールバック: responseMimeType を外して即時リトライ
-                        if (response.status === 400 && !modelController.signal.aborted) {
-                            console.warn(`[Gemini] モデル ${modelName} が responseMimeType に 400 を返したため、MIME指定を外して再試行します`);
+                        // HTTP 400 (Bad Request) 時の段階的安全ダウングレード（1段目: thinkingConfig/responseSchemaのみ除外しJSON MIME維持 → 2段目: プレーン）
+                        while (response.status === 400 && !modelController.signal.aborted && configLevel < 2) {
+                            configLevel++;
+                            if (typeof modelUnsupportedConfigMap !== 'undefined') {
+                                modelUnsupportedConfigMap.set(modelName, configLevel);
+                            }
+                            console.warn(`[Gemini] モデル ${modelName} が generationConfig (level ${configLevel - 1}) に 400 を返したため、level ${configLevel} へ段階ダウングレードして再試行します`);
                             response = await fetch(url, {
                                 method: 'POST',
                                 headers: {
@@ -9805,21 +9876,7 @@ function isIncompletePhrase(text) {
                                     'x-goog-api-key': cleanKey
                                 },
                                 signal: modelController.signal,
-                                body: JSON.stringify({
-                                    systemInstruction: {
-                                        parts: [{ text: activeSystemPrompt }]
-                                    },
-                                    contents: [
-                                        {
-                                            role: 'user',
-                                            parts: [{ text: userPrompt }]
-                                        }
-                                    ],
-                                    generationConfig: {
-                                        temperature: 0.1,
-                                        maxOutputTokens: maxTokens
-                                    }
-                                })
+                                body: makeBody(configLevel)
                             });
                         }
 
@@ -9982,13 +10039,15 @@ function isIncompletePhrase(text) {
 
                                 let curTranslations = (cur.translations && typeof cur.translations === 'object') ? cur.translations : null;
 
-
+                                let curSourceIndices = [s];
 
                                 if (pendingFragment) {
 
                                     curJa = pendingFragment.ja + (curJa.startsWith('、') ? '' : '') + curJa;
 
                                     curEn = pendingFragment.en ? (pendingFragment.en + ' ' + (curEn || '')) : curEn;
+
+                                    curSourceIndices = [...pendingFragment.sourceIndices, ...curSourceIndices];
 
                                     if (pendingFragment.translations && curTranslations) {
                                         const mergedTrans = { ...curTranslations };
@@ -9997,14 +10056,12 @@ function isIncompletePhrase(text) {
                                         });
                                         curTranslations = mergedTrans;
                                     } else if (pendingFragment.translations) {
-                                        curTranslations = pendingFragment.translations;
+                                        curTranslations = { ...pendingFragment.translations };
                                     }
 
                                     pendingFragment = null;
 
                                 }
-
-
 
                                 // 途切れ文節判定: 10文字未満かつ末尾が「、」または接続詞・主語単体
 
@@ -10012,15 +10069,13 @@ function isIncompletePhrase(text) {
 
                                                    /^(そして|また|その時[には]*|私[はがも]*|ですから|なので)[、，,\s]*$/.test(curJa);
 
-
-
                                 if (isFragment && s < aiSentences.length - 1) {
 
-                                    pendingFragment = { ja: curJa.replace(/[、，,]$/, '、'), en: curEn, translations: curTranslations };
+                                    pendingFragment = { ja: curJa.replace(/[、，,]$/, '、'), en: curEn, translations: curTranslations, sourceIndices: curSourceIndices };
 
                                 } else {
 
-                                    mergedSentences.push({ ja: curJa, en: curEn || null, translations: curTranslations });
+                                    mergedSentences.push({ ja: curJa, en: curEn || null, translations: curTranslations, sourceIndices: curSourceIndices });
 
                                 }
 
@@ -10034,6 +10089,8 @@ function isIncompletePhrase(text) {
 
                                     last.ja = last.ja + ' ' + pendingFragment.ja;
 
+                                    last.sourceIndices = [...(last.sourceIndices || []), ...pendingFragment.sourceIndices];
+
                                     if (pendingFragment.en) last.en = (last.en ? (last.en + ' ') : '') + pendingFragment.en;
 
                                     if (pendingFragment.translations) {
@@ -10045,7 +10102,7 @@ function isIncompletePhrase(text) {
 
                                 } else {
 
-                                    mergedSentences.push({ ja: pendingFragment.ja, en: pendingFragment.en || null, translations: pendingFragment.translations || null });
+                                    mergedSentences.push({ ja: pendingFragment.ja, en: pendingFragment.en || null, translations: pendingFragment.translations || null, sourceIndices: pendingFragment.sourceIndices });
 
                                 }
 
@@ -10060,6 +10117,42 @@ function isIncompletePhrase(text) {
                             const combinedPre = items.map(i => i.preCorrected).join(' ');
 
 
+
+                            // ステップ3.56 (2-4): 文数が統合・変化した場合でも元アイテムの認識原文を正確に紐付けるヘルパー
+                            const resolveMatchedSourceForSentence = (jaText, aiItem, idx) => {
+                                if (mergedSentences.length === items.length && items[idx]) {
+                                    return { raw: items[idx].rawChunk || combinedRaw, pre: items[idx].preCorrected || combinedPre };
+                                }
+                                // クライアント側スマートマージの添字範囲が入力長と完全一致している場合は範囲結合をそのまま採用
+                                if (aiSentences.length === items.length && Array.isArray(aiItem.sourceIndices) && aiItem.sourceIndices.length > 0) {
+                                    const matchedItems = aiItem.sourceIndices.map(i => items[i]).filter(Boolean);
+                                    if (matchedItems.length > 0) {
+                                        return {
+                                            raw: matchedItems.map(m => m.rawChunk).filter(Boolean).join(' '),
+                                            pre: matchedItems.map(m => m.preCorrected).filter(Boolean).join(' ')
+                                        };
+                                    }
+                                }
+                                // AI側で文数が変わった場合は類似度最大の元アイテムを選択（単文統合時は全体結合）
+                                if (mergedSentences.length === 1) {
+                                    return { raw: combinedRaw, pre: combinedPre };
+                                }
+                                let bestItem = items[Math.min(idx, items.length - 1)] || null;
+                                let bestSim = -1;
+                                if (typeof calculateTextSimilarity === 'function') {
+                                    for (let k = 0; k < items.length; k++) {
+                                        const sim = calculateTextSimilarity(jaText, items[k].preCorrected || items[k].rawChunk || '');
+                                        if (sim > bestSim) {
+                                            bestSim = sim;
+                                            bestItem = items[k];
+                                        }
+                                    }
+                                }
+                                return {
+                                    raw: (bestItem && bestItem.rawChunk) ? bestItem.rawChunk : combinedRaw,
+                                    pre: (bestItem && bestItem.preCorrected) ? bestItem.preCorrected : combinedPre
+                                };
+                            };
 
                             // Geminiが生成・整形した完全文配列をそのままダイレクトに結果とする
 
@@ -10080,6 +10173,10 @@ function isIncompletePhrase(text) {
                                     trans = sanitizedTrans;
                                 }
 
+                                const matchedSrc = resolveMatchedSourceForSentence(jaText, aiItem, idx);
+                                const matchingRaw = matchedSrc.raw;
+                                const matchingPre = matchedSrc.pre;
+
                                 if (!isTest) {
 
                                     aiStats.aiCorrected++;
@@ -10090,20 +10187,15 @@ function isIncompletePhrase(text) {
 
                                     // 直前文脈の更新: 聖餐の祈り定型文が通常スピーチ中に誤って直前文脈を汚染・固定化しないよう防護
                                     const isSacramentPrayerText = /永遠の父なる神よ.*御子イエス・キリストの御名によって|このパンを頂くすべての人々が.*御子の体の記念|この水を頂くすべての人々が.*御子の血の記念/.test(jaText);
-                                    const matchingRawText = (mergedSentences.length === items.length && items[idx]) ? items[idx].rawChunk : combinedRaw;
-                                    const isRawSacrament = /パンを祝福|水を祝福|御子の体の記念|御子の血の記念/.test(matchingRawText);
+                                    const isRawSacrament = /パンを祝福|水を祝福|御子の体の記念|御子の血の記念/.test(matchingRaw);
                                     if (!isSacramentPrayerText || isRawSacrament) {
                                         pushRecentContextEntry(jaText, enText);
                                     }
 
                                     // 場面自動判定はAI生成テキストではなく「マイクの生音声RAW」のみから判定（ハルシネーションの自己感染防止）
-                                    detectSectionSync(matchingRawText, false);
+                                    detectSectionSync(matchingRaw, false);
 
                                 }
-
-                                const matchingRaw = (items[idx] && items[idx].rawChunk) ? items[idx].rawChunk : combinedRaw;
-
-                                const matchingPre = (items[idx] && items[idx].preCorrected) ? items[idx].preCorrected : combinedPre;
 
                                 const isChanged = jaText !== matchingRaw;
 
@@ -12875,6 +12967,8 @@ ${fullText}`;
             return true;
         }
 
+        let liveCoTStrippedCount = 0; // ステップ3.56 (2-5): Live 1 内部思考(CoT)の最上流自動浄化・遮断カウント
+
         // 【第1層】届いたリアルタイム仮テキスト（interimInputTranscription）からの低遅延先行切り出し
         function handleLiveTranscribeInterim(text) {
             if (!text || !text.trim()) return;
@@ -12888,16 +12982,31 @@ ${fullText}`;
             }
 
             const cleaned = cleanLiveTranscribeJapanese(text);
-            // 既に先行確定済みのチャンクが前方にあれば除去（途中アンカー再同期ストリップ）
-            const uncommitted = stripCommittedChunks(cleaned, liveCommittedChunks);
+            // ステップ3.56 (2-5): 最上流で Live 1 内部思考(CoT)・コード幻覚を浄化/遮断し、liveCommittedChunks 汚染と2秒後の切れ端カード噴出を根絶
+            if (typeof isCodeOrWebHallucination === 'function' && isCodeOrWebHallucination(cleaned)) {
+                liveCoTStrippedCount++;
+                console.warn(`[Gemini Live] 🛡️ Interim最上流でCoT/コード幻覚を0ms遮断しました: "${cleaned.slice(0, 60)}"`);
+                if (interimText) interimText.textContent = '（次の音声入力を待機中...）';
+                return;
+            }
+            const sanitizedCleaned = (typeof stripAsrHallucinationFragments === 'function')
+                ? stripAsrHallucinationFragments(cleaned)
+                : cleaned;
+            if (!sanitizedCleaned) {
+                liveCoTStrippedCount++;
+                if (interimText) interimText.textContent = '（次の音声入力を待機中...）';
+                return;
+            }
+            if (sanitizedCleaned !== cleaned) {
+                liveCoTStrippedCount++;
+                console.warn(`[Gemini Live] 🧹 Interim最上流で末尾CoT混入を切除しました: "${cleaned.slice(0, 50)}" -> "${sanitizedCleaned.slice(0, 50)}"`);
+            }
 
-            // ステップ3.54: 仮字幕バーへの英語CoT思考漏れ・コード幻覚のチラつきを防止
-            const previewUncommitted = (typeof isCodeOrWebHallucination === 'function' && isCodeOrWebHallucination(uncommitted))
-                ? ''
-                : (typeof stripAsrHallucinationFragments === 'function' ? stripAsrHallucinationFragments(uncommitted) : uncommitted);
+            // 既に先行確定済みのチャンクが前方にあれば除去（途中アンカー再同期ストリップ）
+            const uncommitted = stripCommittedChunks(sanitizedCleaned, liveCommittedChunks);
 
             if (interimText) {
-                interimText.textContent = previewUncommitted || '（次の音声入力を待機中...）';
+                interimText.textContent = uncommitted || '（次の音声入力を待機中...）';
             }
 
             if (!uncommitted || uncommitted.trim().length < 2) return;
@@ -12994,8 +13103,27 @@ ${fullText}`;
             }
 
             const cleaned = cleanLiveTranscribeJapanese(text);
+            // ステップ3.56 (2-5): Final確定テキストも最上流でCoT/コード幻覚を浄化し、liveCommittedChunks汚染を完全防止
+            if (typeof isCodeOrWebHallucination === 'function' && isCodeOrWebHallucination(cleaned)) {
+                liveCoTStrippedCount++;
+                console.warn(`[Gemini Live] 🛡️ Final最上流でCoT/コード幻覚を0ms遮断しました: "${cleaned.slice(0, 60)}"`);
+                if (interimText) interimText.textContent = '（次の音声入力を待機中...）';
+                return;
+            }
+            const sanitizedCleaned = (typeof stripAsrHallucinationFragments === 'function')
+                ? stripAsrHallucinationFragments(cleaned)
+                : cleaned;
+            if (!sanitizedCleaned) {
+                liveCoTStrippedCount++;
+                if (interimText) interimText.textContent = '（次の音声入力を待機中...）';
+                return;
+            }
+            if (sanitizedCleaned !== cleaned) {
+                liveCoTStrippedCount++;
+                console.warn(`[Gemini Live] 🧹 Final最上流で末尾CoT混入を切除しました: "${cleaned.slice(0, 50)}" -> "${sanitizedCleaned.slice(0, 50)}"`);
+            }
             // 既に先行コミット済みのチャンクを除去（途中アンカー再同期ストリップ）
-            const uncommitted = stripCommittedChunks(cleaned, liveCommittedChunks);
+            const uncommitted = stripCommittedChunks(sanitizedCleaned, liveCommittedChunks);
 
             if (uncommitted && uncommitted.trim().length >= 2) {
                 // 文末記号で分割
@@ -13433,6 +13561,14 @@ ${fullText}`;
                 liveInterimLastCommitTime = 0;
                 lastDispatchedLiveSentence = '';
                 if (reason === 'AMEN' || reason === 'SILENCE_KEEPALIVE') {
+                    // ステップ3.56 (2-1): アーメン検知時に未送信の結び文が batchBuffer に残っている場合、文脈クリア前に先にフラッシュして文脈消失競合を解消
+                    if (reason === 'AMEN' && typeof batchBuffer !== 'undefined' && Array.isArray(batchBuffer) && batchBuffer.length > 0 && typeof flushBatchBuffer === 'function') {
+                        try {
+                            await flushBatchBuffer(true);
+                        } catch (flushErr) {
+                            console.warn('[Gemini Live] アーメン前フラッシュ警告:', flushErr);
+                        }
+                    }
                     if (typeof resetRecentBatchHistoryForNewSpeaker === 'function') {
                         resetRecentBatchHistoryForNewSpeaker();
                     }
@@ -13930,9 +14066,12 @@ ${fullText}`;
                     isPureTrailingFragment ||
                     /^(?:いた|いました|しました|をした|をしました|だった|でした|です|ます|ました|ません|なかった|ない)$/.test(strippedContent)
                 );
+                // ステップ3.56 (2-3): 助詞始まり・述語なしの6文字以下の孤立断片（「の力を。」等）を単独カード化前に抑制（直前に未完文があれば連結を優先）
+                const isParticleHeadFragment = strippedContent.length <= 6 && /^[のをにへでと]/.test(strippedContent) && /[のをにへでとがはも]$/.test(strippedContent);
                 const isTinyNoise = strippedContent.length === 0 ||
                     (strippedContent.length <= 2 && !isMeaningfulShortReply) ||
                     isPureTrailingFragment ||
+                    isParticleHeadFragment ||
                     (trimmedRaw.length <= 3 && !/[。！？.!?]/.test(trimmedRaw));
                 if (isTinyNoise && (strippedContent.length === 0 || (!hasIncompletePendingLast && !canAttachTrailingTail))) {
                     console.log(`[Host] 🔇 極小ノイズ/語尾断片（${trimmedRaw}）を保留（単独配信を抑制）`);
@@ -13952,17 +14091,33 @@ ${fullText}`;
                     /^(アーメン|あーめん|amen|おはようございます|ありがとうございます|感謝いたします|感謝します|証します)/.test(normChunk);
                 const windowMs = isShortPhrase ? 4000 : 300000; // 短文・定型句は4秒、通常文は同一話者区間（5分間）
 
-                // 15秒以内の直前文エコー抑制（ステップ3.43 末尾一致 3〜12文字 ＋ ステップ3.52 厳格限定: 直前1文・5秒以内の明らかな途中切れ断片のみ文中包含吸収）
-                // ※「クリスマス」等のテーマ名詞や完結した短い文は絶対に誤カットしない
+                // 15秒以内の直前文エコー抑制（ステップ3.43 末尾一致 ＋ ステップ3.52 厳格途中切れ ＋ ステップ3.56 敬語短縮エコー・表記揺れ短文連発）
+                // ※「クリスマス」等のテーマ名詞や完結した短い文・単独定型句は絶対に誤カットしない
                 const isStandaloneFormula = /^(アーメン|あーめん|amen|ありがとうございます|感謝いたします|感謝します|お祈りします|証します|イエスキリストの御名によりアーメン)$/.test(normChunk);
                 const isObviousTruncatedStem = /(?:っ|できな|なかっ|に従|なぐさ)$/.test(normChunk);
+                const normalizeShortVariant = (s) => (s || '').replace(/欲しい/g, 'ほしい').replace(/有り難う/g, 'ありがとう');
                 if (!isStandaloneFormula && !isMeaningfulShortReply && !canAttachTrailingTail && normChunk.length >= 3 && normChunk.length <= 12 && recentBatchInputHistory.length > 0) {
                     const recentTailCheck = recentBatchInputHistory.slice(-3);
+                    const normVariant = normalizeShortVariant(normChunk);
                     const isShortEcho = recentTailCheck.some((h, idx) => {
                         const age = now - h.time;
+                        const isImmediatelyPrev = (idx === recentTailCheck.length - 1);
+                        // ステップ3.56 (2-3): 直前1文・4秒以内のひらがな/漢字表記揺れだけの短文連発（「ほしい。」➔「欲しい。」）を抑制
+                        if (isImmediatelyPrev && age <= 4000 && normChunk.length <= 5 && normalizeShortVariant(h.norm) === normVariant) {
+                            return true;
+                        }
                         if (age > 15000 || h.norm.length < normChunk.length + 4) return false;
                         if (h.norm.endsWith(normChunk)) return true;
-                        const isImmediatelyPrev = (idx === recentTailCheck.length - 1);
+                        // ステップ3.56 (2-3): 直前文の敬語語尾（「ございました」等）だけ縮んだ短縮エコー（「確かなお祈りありがとうございました」直後の「お祈りありがとう」）を抑制
+                        if (normChunk.length >= 4 && normChunk.length <= 10) {
+                            const foundAt = h.norm.indexOf(normChunk);
+                            if (foundAt !== -1) {
+                                const trailingAfter = h.norm.slice(foundAt + normChunk.length);
+                                if (/^(?:ございました|ございます|ました|ます|でした|です)$/.test(trailingAfter)) {
+                                    return true;
+                                }
+                            }
+                        }
                         if (isImmediatelyPrev && age <= 5000 && normChunk.length <= 7 && isObviousTruncatedStem && h.norm.includes(normChunk)) {
                             return true;
                         }
@@ -14327,7 +14482,7 @@ ${fullText}`;
                                     mergedLastSentence.translations[k] = (mergedLastSentence.translations[k] ? (mergedLastSentence.translations[k] + ' ') : '') + extra.translations[k];
                                 });
                             } else if (extra.translations) {
-                                mergedLastSentence.translations = extra.translations;
+                                mergedLastSentence.translations = { ...extra.translations };
                             }
                         }
                         sentences.splice(items.length);
@@ -14387,6 +14542,10 @@ ${fullText}`;
                         try {
                             const fallbackEn = await translateText(textForEn, 'en', batchSourceLang);
                             if (resObj) resObj.en = fallbackEn;
+                            // ステップ3.56 (2-1): 短文スキップ等で en: null だった直近文脈へ後補填英訳をバックフィル反映
+                            if (fallbackEn && typeof updateRecentContextTranslation === 'function') {
+                                updateRecentContextTranslation(textForEn, fallbackEn);
+                            }
                         } catch (te) {
                             console.warn('英訳自動補填フォールバックエラー:', te.message);
                         }
@@ -14448,7 +14607,7 @@ ${fullText}`;
                                     isAiApplied: isAi,
                                     isProvisional: false
                                 });
-                                updateHostTranscript(item.id, processedChunk, englishText, isAi, translations);
+                                updateHostTranscript(item.id, processedChunk, englishText, isAi, translations, false, rawChunk);
                                 finalAction = 'UPDATE_BROADCAST';
 
                                 if (postDecision.action === 'REMOVE_PREV' && Array.isArray(postDecision.targetIds)) {
@@ -14484,7 +14643,7 @@ ${fullText}`;
                                         isAiApplied: isAi,
                                         isProvisional: false
                                     });
-                                    updateHostTranscript(item.id, processedChunk, englishText, isAi, translations);
+                                    updateHostTranscript(item.id, processedChunk, englishText, isAi, translations, false, rawChunk);
                                     manualBroadcastSentMap.delete(item.id);
                                     finalAction = 'UPDATE_BROADCAST';
                                 }
@@ -15367,8 +15526,8 @@ ${fullText}`;
             }
         }
 
-        // ホスト側ログの差分上書き更新（AI補正結果が届いた際にカードを格調高く更新）
-        function updateHostTranscript(id, text, englishText, isAi, translations = null, isProvisional = false) {
+        // ホスト側ログの差分上書き更新（AI補正結果が届いた際にカードを格調高く更新・ステップ3.56 2-4: 認識原文も同期更新）
+        function updateHostTranscript(id, text, englishText, isAi, translations = null, isProvisional = false, originalRaw = null) {
             if (!id || !hostTranscriptLog) return;
             const item = hostTranscriptLog.querySelector(`[data-caption-id="${id}"]`);
             if (item) {
@@ -15379,6 +15538,10 @@ ${fullText}`;
                 const correctedEl = item.querySelector('.transcript-corrected-text');
                 if (correctedEl && text) {
                     correctedEl.textContent = text;
+                }
+                if (originalRaw && originalRaw.trim()) {
+                    const origEl = item.querySelector('.line-through');
+                    if (origEl) origEl.textContent = originalRaw.trim();
                 }
                 const enContainer = item.querySelector('.transcript-en-container');
                 const enTextEl = item.querySelector('.transcript-en-text');
@@ -15396,6 +15559,7 @@ ${fullText}`;
             const histItem = transcriptHistory.find(h => h.id === id);
             if (histItem) {
                 if (text) histItem.text = text;
+                if (originalRaw && originalRaw.trim()) histItem.original = originalRaw.trim();
                 if (englishText) histItem.englishText = englishText.trim();
                 if (translations && typeof translations === 'object') histItem.translations = translations;
                 if (isAi !== undefined) histItem.isAi = isAi;
