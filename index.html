@@ -4633,6 +4633,7 @@ function stripAsrHallucinationFragments(text) {
     if (!t) return '';
     t = t.replace(/(?<![A-Za-z0-9])(?:[A-Za-z]{1,16}\s+){0,2}[A-Za-z]{1,16}[.:]\*{1,2}[\s\S]*$/g, '');
     t = t.replace(/\*\s+\*{1,2}[^*\n]{2,}(?:\*|$)[\s\S]*$/g, '');
+    t = t.replace(/(?:^|\s)\*\s+["'“‘][^*\n]{4,}[\s\S]*$/g, '');
     t = t.replace(/(?:The\s+user\s+(?:wants|is\s+asking)\s+to|The\s+prompt\s+asks\s+for|The\s+goal\s+is\s+to\s+find|The\s+target\s+is\s+the\s+["']?number\s+of|know\s+how\s+to\s+get\s+a\s+specific\s+value|Initial\s+thought\s*:|Self-Correction(?:\/Feedback)?\s*:|Step\s+\d+\s*:\s*Identify\b)[\s\S]*$/i, '');
     t = t.replace(/(?:\s*\*+)+\s*$/g, '').trim();
     if (t !== text.trim()) {
@@ -4659,6 +4660,9 @@ function isCodeOrWebHallucination(text) {
     if (/\}\s*\}/.test(t) || /\{\s*\{/.test(t)) return true;
     if (/^\s*(?:[\*\-]\s+\*\*|#{1,6}\s+\*\*)/.test(t)) return true;
     if (/^\s*\*\s*["'「『]?[^*\n]{2,}\*/.test(t)) return true;
+    if (/^\s*[\*\-]\s+["'“‘「『][^"'\n]{2,}/.test(t)) return true;
+    if (/\*\*[^*\n]{1,80}\*\*/.test(t)) return true;
+    if (/^(?:はい[、，\s]*)?(?:承知いたしました|承知しました|かしこまりました|了解いたしました)[。！!]*$/.test(t)) return true;
     if (stripAsrHallucinationFragments(t) === '') return true;
     return false;
 }
@@ -4679,7 +4683,7 @@ function isIncompletePhrase(text) {
     // 2. 助詞止め・接続助詞・明確に後続の述語や名詞が続く副詞・接続語・数字止めによる未完末尾パターン
     // （文末が「〜と」「〜を」「〜に」「〜すぐ」「〜ちょうど」「〜20」等で終わっている場合、
     //   文字数の長さに関係なく確実に後続が続く未完フレーズと判定して次文とスマートアペンド結合）
-    const particleEndingRegex = /(?:ですが|ですので|ですと|ですから|ますので|ますから|ますと|まして|ましたら|ませんと|ば|たら|なら|のに|けれど|けど|ながら|つつ|て|で|[はがをもにでとへの]ですね|[はがをもにでとへの]ですけど|[はがをもにでとのへや]|から|まで|より|など|とか|について|に関して|にとって|によって|に向けて|とき|時|こと|ところ|契|思い|思って|すぐ|すぐに|ちょうど|とても|すごく|あまり|また|そして|さらに|つまり|やはり|やっぱり|例えば|[0-9０-９]+)$/;
+    const particleEndingRegex = /(?:ですが|ですので|ですと|ですから|ますので|ますから|ますと|まして|ましたら|ませんと|ば|たら|なら|のに|けれど|けど|ながら|つつ|て|で|[はがをもにでとへの]ですね|[はがをもにでとへの]ですけど|[はがをもにでとのへや]|から|まで|より|など|とか|について|に関して|にとって|によって|に向けて|とき|時|こと|ところ|契|思い|思って|すぐ|すぐに|ちょうど|とても|すごく|あまり|また|そして|さらに|つまり|やはり|やっぱり|例えば|そののち|その後|すると|そこで|しかし|けれども|なぜなら|[0-9０-９]+)$/;
     if (particleEndingRegex.test(trimmed)) {
         return true;
     }
@@ -4690,6 +4694,12 @@ function isIncompletePhrase(text) {
     
     if (completeEndingRegex.test(trimmed)) {
         return false; // 終止形があるため完全文
+    }
+
+    // 3b. ステップ3.59: 25文字以上であっても、句点・終止形がなく漢字＋連用中止形（「〜正義の間に立ち」等）で終わる場合は未完フレーズと判定
+    // ※名詞として独立しやすい語（「お話」「お祈り」「光」「喜び」「癒し」等）は除外
+    if (/[一-龠][いきしちにひみりぎじびぴ]$/.test(trimmed) && !/(?:話|祈り|光|喜び|悲しみ|苦しみ|救い|贖い|導き|恵み|助け|働き|教え|守り|癒し|赦し|許し)$/.test(trimmed)) {
+        return true;
     }
 
     // 4. 助詞止めでも終止形でもない場合（名詞止め・連用形止め等）:
@@ -9325,7 +9335,7 @@ function isIncompletePhrase(text) {
 
 ・音声認識による同音異義語や聞き間違い（例: 精算/生産→聖餐、明かし/赤潮→証、手話→主は、食材→贖罪、晴天→聖典、電動→伝道、使える→仕える、音痴→天の御父等）は、前後の文脈に合わせて【教会用語へ積極的に補正・変換】してください。
 
-・音声の息継ぎで途切れた文章であっても、自然で格調高い日本語になるよう、適切な読点「、」や句点「。」を必ず補って1行で出力してください。また、言い淀みや連用形で終わる文末（例: 「〜歩き」→「〜歩かれました」）は、その動詞を活かして自然な敬語の終止形に整えてください。
+・終止形で完結している文には、自然で格調高い日本語になるよう適切な読点「、」や句点「。」を整えて1行で出力してください。ただし、入力の末尾が助詞（「〜は」「〜に」「〜を」「〜によって」等）・接続詞・読点・または後続節へ続く連用中止（「〜の間に立ち」等）で途切れている未完文に対しては、絶対に架空の述語（「〜結び固められました」「〜立っておられます」等）を先回り補完したり無理に句点「。」で閉じたりせず、発話された語句の範囲のみを忠実に整えて出力してください（同一バッチ内に後続の述語文が含まれている場合のみ、自然に結合して1文に完結させてください）。
 
 ・【先回り補完・架空の続きの作文厳禁】:
   - 話者が発言していない未来の文章や述語を勝手に想像・創作して付け足すことは【絶対に禁止】します。
@@ -13571,6 +13581,7 @@ ${fullText}`;
             return text
                 .replace(/([\u3000-\u303F\u3040-\u309F\u30A0-\u30FF\u4E00-\u9FAF])\s+(?=[\u3000-\u303F\u3040-\u309F\u30A0-\u30FF\u4E00-\u9FAF])/g, '$1')
                 .replace(/([\u3000-\u303F\u3040-\u309F\u30A0-\u30FF\u4E00-\u9FAF])\s+(?=[、。！？])/g, '$1')
+                .replace(/^[」』）)]+\s*/, '')
                 .replace(/\s+/g, ' ')
                 .trim();
         }
@@ -14797,6 +14808,22 @@ ${fullText}`;
                         if (isImmediatelyPrev && age <= 5000 && normChunk.length <= 7 && isObviousTruncatedStem && h.norm.includes(normChunk)) {
                             return true;
                         }
+                        // ステップ3.59: 直近10秒以内・直近3文の親文に対する文中切り抜きエコー（助詞/連体/連用止め、および敬体親文からの常体述語切り抜き）をピンポイント抑制
+                        // ※「クリスマス」等の独立名詞やカタカナ人名（「アビー」「シェリー」等）、新情報の短文（「はい、あります。」等）は一切誤カットしない
+                        if (age <= 10000 && normChunk.length >= 3 && normChunk.length <= 9) {
+                            const isIncompleteEndingEcho = /(?:[はがをもにへとやの]|って|て|で|なる|たる)$/.test(normChunk) ||
+                                (/[一-龠][いきしちにひみりぎじびぴ]$/.test(normChunk) && !/(?:話|祈り|光|喜び|悲しみ|苦しみ|救い|贖い|導き|恵み|助け|働き|教え|守り|癒し|赦し|許し)$/.test(normChunk));
+                            const isDirectSubstring = h.norm.includes(normChunk);
+                            const isStemSubstring = !isDirectSubstring && normChunk.length >= 5 && h.norm.includes(normChunk.slice(0, -1));
+                            if (isIncompleteEndingEcho && (isDirectSubstring || isStemSubstring)) {
+                                return true;
+                            }
+                            const isParentPolite = /(?:ます|ました|です|でした|ません|ませんでした|ましょう|でしょうか)$/.test(h.norm);
+                            const isPlainVerbSlice = /(?:する|れる|られる|せる|させる|はず|べき|できる|ある|いる|なる)$/.test(normChunk);
+                            if (isDirectSubstring && isParentPolite && isPlainVerbSlice) {
+                                return true;
+                            }
+                        }
                         return false;
                     });
                     if (isShortEcho) {
@@ -14903,9 +14930,14 @@ ${fullText}`;
                             }
                         }
 
-                        // デッドロック防止: 連結後テキストが38文字以上、または最初に入ってから3.5秒経過した場合は即時強制フラッシュ
+                        // デッドロック防止（ステップ3.59）:
+                        // 連結後に文が完結していれば 38文字 / 3.5秒 で即時フラッシュ。
+                        // まだ未完（助詞止め・読点止め・連用中止）の場合は 75文字 / 7秒 まで猶予し、2.5秒タイマーで後続述語の合流を待つ
                         const itemAge = now - (lastItem.createdAt || now);
-                        const shouldForceFlush = (combinedRaw.length >= 38) || (itemAge >= 3500);
+                        const isCombinedStillIncomplete = isIncompletePhrase(combinedRaw) || /[、，,]$/.test(combinedRaw.trim());
+                        const shouldForceFlush = isCombinedStillIncomplete
+                            ? ((combinedRaw.length >= 75) || (itemAge >= 7000))
+                            : ((combinedRaw.length >= 38) || (itemAge >= 3500));
 
                         if (batchTimer) {
                             clearTimeout(batchTimer);
