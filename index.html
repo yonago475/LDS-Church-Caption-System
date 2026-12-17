@@ -1482,6 +1482,9 @@
             // --- 2026/12/13 聖餐会ログ分析に基づく安全プリセット（ステップ3.54） ---
             "松戸イエス・キリスト教会": "末日聖徒イエス・キリスト教会",
             "松戸イエスキリスト教会": "末日聖徒イエス・キリスト教会",
+            // --- 2026/12/17 テストログ分析に基づく安全プリセット（ステップ3.61: ヘラマン5:12等の聖典表現） ---
+            "基に気づく": "基に築く",
+            "もとに気づく": "もとに築く",
 
             // --- 2026/09/01 手動修正ログ分析に基づく新用語プリセット ---
 
@@ -4676,6 +4679,9 @@ function isIncompletePhrase(text) {
     if (!text || typeof text !== 'string') return false;
     const trimmed = text.trim();
     if (!trimmed) return false;
+
+    // 0. ステップ3.61: 結びの途中句（「イエス・キリストの御名により。」等）は句点が付いていても直後の「アーメン。」と結合するため未完扱い
+    if (/御名(?:により|によって)[。．.]?$/.test(trimmed)) return true;
 
     // 1. 句点・感嘆符・疑問符で終わっている場合は完全文
     if (/[。！？?!]$/.test(trimmed)) return false;
@@ -9445,7 +9451,7 @@ function isIncompletePhrase(text) {
 ・【ディテール完全保持・要約の禁止】: 話者が口にした語彙、修飾語、並列表現（例: 「導き、慰め、嘆きを聞き、恐れを取り除き、涙を拭ってくださいます」等）は、絶対に要約したり削ぎ落としたりせず、話者の熱量と言葉遣いを100%忠実に字幕として残してください。AIの役目は要約ではなく「文字起こしの誤字脱字・教会用語・文末敬語の正確な校正」です。
 
 ・【教会固有の呼称の維持・「管理／司会」と「召し・ビジネス（支持・解任）」の正確な対訳】:
-  - 「ビショップ」「ビショップリック」などの呼称は日本の教会の慣用通り発言通りそのまま維持し、「監督」「監督会」に勝手に意訳・換言しないでください。
+  - 「ビショップ」「ビショップリック」などの呼称は日本の教会の慣用通り発言通りそのまま維持し、「監督」「監督会」に勝手に意訳・換言しないでください。また、話者が「天の両親（Heavenly Parents）」と述べた場合は、勝手に「天の御父（Heavenly Father）」へ書き換えず、そのまま「天の両親」／"Heavenly Parents" として維持してください。
   - 聖餐会・集会の開会案内における儀礼用語の区別（最重要・混同厳禁）:
     ・【管理】（〜が管理する／本日の管理を〜ビショップが務めます）＝英語では必ず **presiding**（例: "Bishop Nakatsuka is presiding today." / "presiding at this meeting"）。ビショップやステーク会長など神権の鍵を持つ指導者が集会を管理することを指し、絶対に conducting と混同・誤訳しないでください。
     ・【司会】（〜が司会を務める／司会進行）＝英語では必ず **conducting**（例: "Brother Tanaka is conducting today."）。実際にマイクの前で集会を進行する役割を指し、絶対に presiding と混同しないでください。
@@ -9865,9 +9871,13 @@ function isIncompletePhrase(text) {
                             return lower.startsWith('gemini') && !isDeprecated && !isNonText;
                         });
 
-                    // サーキットブレーカー: クールダウン中でない稼働可能モデルを優先選定
+                    // サーキットブレーカー: クールダウン中でない稼働可能モデルを優先選定し、同一系内ではGA安定版を preview/exp より優先（ステップ3.61）
                     const activeValidModels = validModels.filter(m => !isModelCoolingDown(m));
-                    const candidatePool = activeValidModels.length > 0 ? activeValidModels : validModels;
+                    const candidatePool = (activeValidModels.length > 0 ? [...activeValidModels] : [...validModels]).sort((a, b) => {
+                        const prevA = /(?:preview|exp)/i.test(a) ? 1 : 0;
+                        const prevB = /(?:preview|exp)/i.test(b) ? 1 : 0;
+                        return prevA - prevB;
+                    });
 
                     // 実在するFlashモデルの中から優先順位をつけて選択（選択モードに応じた第一走者決定）
                     let preferred = null;
@@ -10235,14 +10245,18 @@ function isIncompletePhrase(text) {
                 candidateModels = [...dynamicPriorityOrder];
             }
 
-            // サーキットブレーカー判定: クールダウン中（3分以内に過負荷/タイムアウト発生）のモデルは末尾に回す
+            // サーキットブレーカー判定: クールダウン中のモデルは末尾に回し、同一ファミリー内ではGA安定版を preview/exp より優先（ステップ3.61）
             candidateModels.sort((a, b) => {
                 const coolA = isModelCoolingDown(a) ? 1 : 0;
                 const coolB = isModelCoolingDown(b) ? 1 : 0;
                 if (coolA !== coolB) return coolA - coolB;
                 const idxA = dynamicPriorityOrder.findIndex(p => a === p || a.includes(p));
                 const idxB = dynamicPriorityOrder.findIndex(p => b === p || b.includes(p));
-                return (idxA === -1 ? 999 : idxA) - (idxB === -1 ? 999 : idxB);
+                const priDiff = (idxA === -1 ? 999 : idxA) - (idxB === -1 ? 999 : idxB);
+                if (priDiff !== 0) return priDiff;
+                const prevA = /(?:preview|exp)/i.test(a) ? 1 : 0;
+                const prevB = /(?:preview|exp)/i.test(b) ? 1 : 0;
+                return prevA - prevB;
             });
 
             // 直近キャッシュが有効かつクールダウン中でない場合、現在の選択モードの第1候補ファミリーと一致していれば最優先
@@ -10371,9 +10385,9 @@ function isIncompletePhrase(text) {
                     const modelName = candidateModels[i];
                     let modelSuccess = false;
 
-                    // モデル単位の個別タイムアウト（テスト時は15秒、本番時は5.0秒: 詰まり時は素早く次モデルへバトンタッチ）
+                    // モデル単位の個別タイムアウト（テスト時は15秒、本番時は6.5秒: 軽微なスパイクを拾いつつ全体15秒上限内で次モデルへバトンタッチ）
                     const modelController = new AbortController();
-                    const perModelTimeoutMs = isTest ? 15000 : 5000;
+                    const perModelTimeoutMs = isTest ? 15000 : 6500;
                     const modelTimeoutId = setTimeout(() => {
                         modelController.abort(new Error(`モデル ${modelName} タイムアウト (${perModelTimeoutMs / 1000}秒)`));
                     }, perModelTimeoutMs);
@@ -10466,9 +10480,9 @@ function isIncompletePhrase(text) {
                                 if (cachedWorkingGeminiModel === modelName) cachedWorkingGeminiModel = null;
                                 continue;
                             } else if (response.status === 503) {
-                                // Googleサーバー過負荷時: 3分間サーキットブレーカー発動
-                                console.warn(`[サーキットブレーカー] モデル ${modelName} の過負荷(HTTP 503)を検知。3分間クールダウンします。`);
-                                modelCooldownMap.set(modelName, Date.now() + 180000);
+                                // Googleサーバー過負荷時: 90秒間サーキットブレーカー発動（ステップ3.61: エース早期復帰）
+                                console.warn(`[サーキットブレーカー] モデル ${modelName} の過負荷(HTTP 503)を検知。90秒間クールダウンします。`);
+                                modelCooldownMap.set(modelName, Date.now() + 90000);
                                 if (cachedWorkingGeminiModel === modelName) cachedWorkingGeminiModel = null;
                                 continue;
                             } else if (response.status === 429) {
@@ -10488,9 +10502,9 @@ function isIncompletePhrase(text) {
                             throw new Error(`通信全体タイムアウト (${overallTimeoutMs / 1000}秒)`);
                         }
 
-                        // 個別モデルのタイムアウトまたは通信切断時: 3分間サーキットブレーカー発動
-                        console.warn(`[サーキットブレーカー] モデル ${modelName} のタイムアウト/通信切断を検知 (${fetchErr.message})。3分間クールダウンします。`);
-                        modelCooldownMap.set(modelName, Date.now() + 180000);
+                        // 個別モデルのタイムアウトまたは通信切断時: 60秒間サーキットブレーカー発動（ステップ3.61: 一時スパイクで3分凍結を防止）
+                        console.warn(`[サーキットブレーカー] モデル ${modelName} のタイムアウト/通信切断を検知 (${fetchErr.message})。60秒間クールダウンします。`);
+                        modelCooldownMap.set(modelName, Date.now() + 60000);
                         if (cachedWorkingGeminiModel === modelName) cachedWorkingGeminiModel = null;
 
                         lastDetailError = `[${modelName}] ${fetchErr.message}`;
@@ -14878,23 +14892,31 @@ ${fullText}`;
                     /^(アーメン|あーめん|amen|おはようございます|ありがとうございます|感謝いたします|感謝します|証します)/.test(normChunk);
                 const windowMs = isShortPhrase ? 4000 : 300000; // 短文・定型句は4秒、通常文は同一話者区間（5分間）
 
-                // 15秒以内の直前文エコー抑制（ステップ3.43 末尾一致 ＋ ステップ3.52 厳格途中切れ ＋ ステップ3.56 敬語短縮エコー・表記揺れ短文連発）
+                // 15秒以内の直前文エコー抑制（ステップ3.43 末尾一致 ＋ ステップ3.52 厳格途中切れ ＋ ステップ3.56 敬語短縮エコー ＋ ステップ3.59/3.61 表記揺れ・語中切れ対応）
                 // ※「クリスマス」等のテーマ名詞や完結した短い文・単独定型句は絶対に誤カットしない
                 const isStandaloneFormula = /^(アーメン|あーめん|amen|ありがとうございます|感謝いたします|感謝します|お祈りします|証します|イエスキリストの御名によりアーメン)$/.test(normChunk);
                 const isObviousTruncatedStem = /(?:っ|できな|なかっ|に従|なぐさ)$/.test(normChunk);
-                const normalizeShortVariant = (s) => (s || '').replace(/欲しい/g, 'ほしい').replace(/有り難う/g, 'ありがとう');
+                const normalizeShortVariant = (s) => (s || '')
+                    .replace(/欲しい/g, 'ほしい')
+                    .replace(/有り難う/g, 'ありがとう')
+                    .replace(/全て/g, 'すべて')
+                    .replace(/事/g, 'こと')
+                    .replace(/時/g, 'とき')
+                    .replace(/為/g, 'ため')
+                    .replace(/私/g, 'わたし');
                 if (!isStandaloneFormula && !isMeaningfulShortReply && !canAttachTrailingTail && normChunk.length >= 3 && normChunk.length <= 12 && recentBatchInputHistory.length > 0) {
                     const recentTailCheck = recentBatchInputHistory.slice(-3);
                     const normVariant = normalizeShortVariant(normChunk);
                     const isShortEcho = recentTailCheck.some((h, idx) => {
                         const age = now - h.time;
                         const isImmediatelyPrev = (idx === recentTailCheck.length - 1);
+                        const normHVar = normalizeShortVariant(h.norm);
                         // ステップ3.56 (2-3): 直前1文・4秒以内のひらがな/漢字表記揺れだけの短文連発（「ほしい。」➔「欲しい。」）を抑制
-                        if (isImmediatelyPrev && age <= 4000 && normChunk.length <= 5 && normalizeShortVariant(h.norm) === normVariant) {
+                        if (isImmediatelyPrev && age <= 4000 && normChunk.length <= 5 && normHVar === normVariant) {
                             return true;
                         }
                         if (age > 15000 || h.norm.length < normChunk.length + 4) return false;
-                        if (h.norm.endsWith(normChunk)) return true;
+                        if (h.norm.endsWith(normChunk) || normHVar.endsWith(normVariant)) return true;
                         // ステップ3.56 (2-3): 直前文の敬語語尾（「ございました」等）だけ縮んだ短縮エコー（「確かなお祈りありがとうございました」直後の「お祈りありがとう」）を抑制
                         if (normChunk.length >= 4 && normChunk.length <= 10) {
                             const foundAt = h.norm.indexOf(normChunk);
@@ -14908,20 +14930,27 @@ ${fullText}`;
                         if (isImmediatelyPrev && age <= 5000 && normChunk.length <= 7 && isObviousTruncatedStem && h.norm.includes(normChunk)) {
                             return true;
                         }
-                        // ステップ3.59: 直近10秒以内・直近3文の親文に対する文中切り抜きエコー（助詞/連体/連用止め、および敬体親文からの常体述語切り抜き）をピンポイント抑制
+                        // ステップ3.59 / 3.61: 直近10秒以内・直近3文の親文に対する文中切り抜きエコー（助詞/連体/連用止め、敬体親文からの常体述語切り抜き、表記揺れ、語中ブツ切れ）をピンポイント抑制
                         // ※「クリスマス」等の独立名詞やカタカナ人名（「アビー」「シェリー」等）、新情報の短文（「はい、あります。」等）は一切誤カットしない
-                        if (age <= 10000 && normChunk.length >= 3 && normChunk.length <= 9) {
-                            const isIncompleteEndingEcho = /(?:[はがをもにへとやの]|って|て|で|なる|たる)$/.test(normChunk) ||
+                        if (age <= 10000 && normVariant.length >= 3 && normVariant.length <= 9) {
+                            const isIncompleteEndingEcho = /(?:[はがをもにへとやの]|って|て|で|なる|たる)$/.test(normVariant) ||
                                 (/[一-龠][いきしちにひみりぎじびぴ]$/.test(normChunk) && !/(?:話|祈り|光|喜び|悲しみ|苦しみ|救い|贖い|導き|恵み|助け|働き|教え|守り|癒し|赦し|許し)$/.test(normChunk));
-                            const isDirectSubstring = h.norm.includes(normChunk);
-                            const isStemSubstring = !isDirectSubstring && normChunk.length >= 5 && h.norm.includes(normChunk.slice(0, -1));
+                            const isDirectSubstring = h.norm.includes(normChunk) || normHVar.includes(normVariant);
+                            const isStemSubstring = !isDirectSubstring && normVariant.length >= 5 && (h.norm.includes(normChunk.slice(0, -1)) || normHVar.includes(normVariant.slice(0, -1)));
                             if (isIncompleteEndingEcho && (isDirectSubstring || isStemSubstring)) {
                                 return true;
                             }
                             const isParentPolite = /(?:ます|ました|です|でした|ません|ませんでした|ましょう|でしょうか)$/.test(h.norm);
-                            const isPlainVerbSlice = /(?:する|れる|られる|せる|させる|はず|べき|できる|ある|いる|なる)$/.test(normChunk);
+                            const isPlainVerbSlice = /(?:する|れる|られる|せる|させる|はず|べき|できる|ある|いる|なる)$/.test(normVariant);
                             if (isDirectSubstring && isParentPolite && isPlainVerbSlice) {
                                 return true;
+                            }
+                            // ステップ3.61: 直近6秒・直近3文の親文先頭から語中ブツ切れで切り出された断片（「私たちの苦。」←「私たちの苦しみには〜」）を抑制
+                            if (age <= 6000 && normChunk.length >= 3 && normChunk.length <= 7 && normHVar.startsWith(normVariant)) {
+                                const nextCharInParent = normHVar.charAt(normVariant.length);
+                                if (/[一-龠]$/.test(normChunk) && /[ぁ-ん一-龠]/.test(nextCharInParent)) {
+                                    return true;
+                                }
                             }
                         }
                         return false;
@@ -14986,10 +15015,14 @@ ${fullText}`;
                     const lastItem = batchBuffer[batchBuffer.length - 1];
                     const isLastIncomplete = isIncompletePhrase(lastItem.rawChunk) || /[、，,]$/.test(lastItem.rawChunk.trim());
                     if (isLastIncomplete || canAttachTrailingTail) {
-                        // ステップ3.54: 直前文が動詞語幹の途中切れ句点（「言えると思。」等）だった場合は仮句点を外して自然に結合
-                        const baseRaw = (canAttachTrailingTail && isLastTruncatedStemWithPunct)
-                            ? lastItem.rawChunk.trim().replace(/[。．.]$/, '')
-                            : lastItem.rawChunk;
+                        // ステップ3.54 / 3.61: 直前文が動詞語幹の途中切れ句点（「言えると思。」等）なら仮句点を外し、「〜の御名により。」なら読点「、」へ整えて自然に結合
+                        const trimmedLastRaw = lastItem.rawChunk.trim();
+                        let baseRaw = lastItem.rawChunk;
+                        if (canAttachTrailingTail && isLastTruncatedStemWithPunct) {
+                            baseRaw = trimmedLastRaw.replace(/[。．.]$/, '');
+                        } else if (/御名(?:により|によって)[。．.]$/.test(trimmedLastRaw)) {
+                            baseRaw = trimmedLastRaw.replace(/[。．.]$/, '、');
+                        }
                         const needsSpace = /[a-zA-Z0-9]$/.test(baseRaw) && /^[a-zA-Z0-9]/.test(trimmedRaw);
                         const combinedRaw = baseRaw + (needsSpace ? ' ' : '') + trimmedRaw;
                         const combinedPreCorrected = fixScriptureReferences(replaceChurchTerms(combinedRaw));
@@ -17760,6 +17793,8 @@ ${fullText}`;
                 if (data && Array.isArray(data[0])) {
 
                     rawTranslation = data[0].map(item => (item && item[0]) ? item[0] : '').join('');
+                    // ステップ3.61: Google Translate (gtx) が日本語鉤括弧「」を `` や '' に崩す現象を自然なダブルクォートへ整形
+                    rawTranslation = rawTranslation.replace(/``|''/g, '"');
 
                     if (!isInvalidExternalTranslation(rawTranslation, text)) {
                         const finalResult = applyTargetGlossary(rawTranslation, targetLang);
