@@ -5358,21 +5358,23 @@ function isIncompletePhrase(text) {
         // 音声認識エンジンの選択 ('gemini-live' | 'webspeech')
         let selectedAsrEngine = safeLocalStorageGet('lds_asr_engine', 'gemini-live');
 
-        // ステップ3.49: Gemini Transcribe Live モデル定義 ＆ 自動フォールバック状態管理
+        // ステップ3.49 / 3.60: Gemini Transcribe Live モデル定義（カスタム語彙上限含む） ＆ 自動フォールバック状態管理
         const LIVE_ASR_MODELS = {
             live1: {
                 key: 'live-1',
                 model: 'models/gemini-transcribe-live-1',
                 apiVersion: 'v1beta',
                 label: 'Gemini Transcribe Live 1',
-                shortLabel: 'Live 1'
+                shortLabel: 'Live 1',
+                maxCustomVocab: 1000
             },
             live35: {
                 key: '3.5-live',
                 model: 'models/gemini-3.5-transcribe-live',
                 apiVersion: 'v1alpha',
                 label: 'Gemini 3.5 Transcribe Live',
-                shortLabel: '3.5 Live'
+                shortLabel: '3.5 Live',
+                maxCustomVocab: 100
             }
         };
         const LIVE1_CIRCUIT_BREAKER_MS = 10 * 60 * 1000; // Live 1 制限/エラー時の自動退避クールダウン（10分間）
@@ -5412,8 +5414,9 @@ function isIncompletePhrase(text) {
         let liveReconnectAudioBuffer = []; // 再接続中の音声ドロップ防止用リングバッファ（base64配列・最大50チャンク）
         let liveConsecutiveFailureCount = 0; // Live接続の連続失敗回数（Web Speech API自動フォールバック判定用）
 
-        // Gemini 3.5 Transcribe Live 用カスタム語彙（Speech Biasing / 日英バイリンガル対応）
-        const CHURCH_CUSTOM_VOCABULARY = [
+        // ステップ3.60: Gemini Transcribe Live 用二層カスタム語彙（Speech Biasing / 日英バイリンガル対応）
+        // 第1層: コア基本語彙（101語 — 3.5 Live フォールバック時にも優先維持）
+        const CHURCH_CORE_CUSTOM_VOCABULARY = [
             "神権", "神権者", "アロン神権", "メルキゼデク神権", "聖餐", "聖餐会", "贖罪", "救い主",
             "天の御父", "主イエス・キリスト", "イエス様", "モルモン書", "聖典", "証", "証します",
             "聖霊", "聖霊の賜物", "神殿", "什分の一", "バプテスマ", "召し", "支持", "解任",
@@ -5430,6 +5433,104 @@ function isIncompletePhrase(text) {
             "Book of Mormon", "Holy Ghost", "Relief Society", "Primary", "Bishop", "Elder",
             "President Oaks", "temple", "covenant", "commandments", "gospel", "Amen"
         ];
+        // 後方互換エイリアス
+        const CHURCH_CUSTOM_VOCABULARY = CHURCH_CORE_CUSTOM_VOCABULARY;
+
+        // 第2層: Live 1（1,000語枠）向け拡張語彙（モルモン書・聖書・2026年十二使徒・米子ワード周辺：新規227語）
+        const CHURCH_EXTENDED_CUSTOM_VOCABULARY = [
+            // ① モルモン書 全15書・高価な真珠・頻出人物/地名/事物（38語）
+            "第1ニーファイ", "第1ニーファイ書", "第2ニーファイ", "第2ニーファイ書",
+            "ジェイコブ書", "エノス書", "ジャロム書", "オムナイ書", "モルモンの言葉",
+            "モーサヤ", "モーサヤ書", "アルマ", "アルマ書", "ヒラマン", "ヒラマン書",
+            "第3ニーファイ", "第4ニーファイ", "エテル書", "モロナイ", "モロナイ書",
+            "モーセ書", "アブラハム書", "ジョセフ・スミス―マタイ", "ジョセフ・スミス―歴史",
+            "リーハイ", "サライア", "ニーファイ", "ベニヤミン王", "アビナダイ", "アミュレク",
+            "アンモン", "モロナイ隊長", "リアホナ", "鉄の棒", "命の木", "ザラヘムラ", "バウンティフル", "クモラの丘",
+
+            // ② 旧約聖書 全39巻（教会標準・口語訳正式名: 39語）
+            "創世記", "出エジプト記", "レビ記", "民数記", "申命記", "ヨシュア記", "士師記", "ルツ記",
+            "サムエル記上", "サムエル記下", "列王紀上", "列王紀下", "歴代志上", "歴代志下",
+            "エズラ記", "ネヘミヤ記", "エステル記", "ヨブ記", "詩篇", "箴言", "伝道の書", "雅歌",
+            "イザヤ書", "エレミヤ書", "哀歌", "エゼキエル書", "ダニエル書", "ホセア書", "ヨエル書",
+            "アモス書", "オバデヤ書", "ヨナ書", "ミカ書", "ナホム書", "ハバクク書", "ゼパニヤ書",
+            "ハガイ書", "ゼカリヤ書", "マラキ書",
+
+            // ② 新約聖書 全27巻＋口頭頻出略称＋聖書重要地名（37語）
+            "マタイによる福音書", "マルコによる福音書", "ルカによる福音書", "ヨハネによる福音書",
+            "使徒行伝", "ローマ人への手紙", "コリント人への第一の手紙", "コリント人への第二の手紙",
+            "ガラテヤ人への手紙", "エペソ人への手紙", "ピリピ人への手紙", "コロサイ人への手紙",
+            "テサロニケ人への第一の手紙", "テサロニケ人への第二の手紙", "テモテへの第一の手紙", "テモテへの第二の手紙",
+            "テトスへの手紙", "ピレモンへの手紙", "ヘブル人への手紙", "ヤコブの手紙",
+            "ペテロの第一の手紙", "ペテロの第二の手紙", "ヨハネの第一の手紙", "ヨハネの第二の手紙",
+            "ヨハネの第三の手紙", "ユダの手紙", "ヨハネの黙示録",
+            "マタイ", "マルコ", "ルカ", "ヨハネ", "黙示録", "山上の垂訓",
+            "ゲツセマネ", "ゴルゴタ", "ベツレヘム", "エルサレム",
+
+            // ③ 現職の大管長会・十二使徒定員会（2026年体制）＋近年の預言者/使徒＋英語呼称（44語）
+            "ダリン・H・オークス", "ヘンリー・B・アイリング",
+            "D・トッド・クリストファーソン", "クリストファーソン管長", "クリストファーソン長老",
+            "ディーター・F・ウークトドルフ", "ウークトドルフ会長", "ウークトドルフ長老",
+            "デビッド・A・ベドナー", "ベドナー長老",
+            "クエンティン・L・クック", "クック長老",
+            "ニール・L・アンダーセン", "アンダーセン長老",
+            "ロナルド・A・ラスバンド", "ラスバンド長老",
+            "ゲーリー・E・スティーブンソン", "スティーブンソン長老",
+            "デール・G・レンランド", "レンランド長老",
+            "ゲリット・W・ゴング", "ゴング長老",
+            "ウリセス・ソアレス", "ソアレス長老",
+            "パトリック・キアロン", "キアロン長老",
+            "ジェラルド・コセー", "コセー長老", "コッセ長老",
+            "クラーク・G・ギルバート", "ギルバート長老",
+            "ラッセル・M・ネルソン", "ジェフリー・R・ホランド", "ホランド会長",
+            "M・ラッセル・バラード", "バラード会長", "モンソン大管長", "ヒンクレー大管長",
+            "President Eyring", "President Christofferson", "President Uchtdorf",
+            "Elder Bednar", "Elder Caussé", "Elder Gilbert",
+
+            // ④ 米子ワード周辺・日本岡山ステーク・伝道部・神殿・山陰地名・実ログ頻出表現（69語）
+            "米子ワード", "松江ワード", "出雲支部", "倉吉支部", "鳥取支部",
+            "日本岡山ステーク", "岡山ステーク", "岡山ワード", "倉敷ワード", "津山支部", "福山支部", "高梁グループ",
+            "ステーク大会", "ワード大会", "ステークセンター",
+            "日本神戸伝道部", "伝道部", "伝道部長",
+            "福岡神殿", "大阪神殿", "東京神殿", "札幌神殿", "沖縄神殿",
+            "神殿参入", "神殿推薦状", "セミナリー", "インスティテュート", "FSY",
+            "米子", "米子市", "鳥取県", "島根県", "山陰", "大山", "境港", "皆生", "日吉津", "安来", "中海", "宍道湖",
+            "総大会", "ディボーショナル", "長老定員会", "執事定員会", "祭司定員会", "教師定員会",
+            "高等評議員", "高等評議会", "祝福師", "祝福師の祝福",
+            "ミニスタリング", "ミニスタリングブラザー", "ミニスタリングシスター",
+            "わたしに従ってきなさい", "青少年の強さのために", "神殿・家族歴史", "ファミリーサーチ",
+            "結び固め", "エンダウメント", "身代わりのバプテスマ", "按手", "按手任命", "聖任",
+            "挙手支持", "感謝の解任", "知恵の言葉", "奉仕宣教師アドバイザー", "生ける預言者", "慈愛"
+        ];
+
+        // ステップ3.60: 接続先モデルの上限に応じた最適 customVocabulary ビルダー（当日語彙最優先・重複排除・上限キャップ）
+        function buildLiveCustomVocabulary(candidate, todayVocab = []) {
+            const isExtendedCapable = !!(candidate && (
+                (typeof candidate.maxCustomVocab === 'number' && candidate.maxCustomVocab > 100) ||
+                candidate.key === 'live-1'
+            ));
+            const maxLimit = (candidate && typeof candidate.maxCustomVocab === 'number' && candidate.maxCustomVocab > 0)
+                ? candidate.maxCustomVocab
+                : (isExtendedCapable ? 1000 : 100);
+
+            const sources = isExtendedCapable
+                ? [todayVocab, CHURCH_CORE_CUSTOM_VOCABULARY, CHURCH_EXTENDED_CUSTOM_VOCABULARY]
+                : [todayVocab, CHURCH_CORE_CUSTOM_VOCABULARY];
+
+            const seen = new Set();
+            const result = [];
+            for (const list of sources) {
+                if (!Array.isArray(list)) continue;
+                for (const raw of list) {
+                    if (typeof raw !== 'string') continue;
+                    const term = raw.trim();
+                    if (!term || seen.has(term)) continue;
+                    seen.add(term);
+                    result.push(term);
+                    if (result.length >= maxLimit) return result;
+                }
+            }
+            return result;
+        }
 
         // 話者の入力言語設定 ('ja', 'en', 'tl')
         let currentInputLanguage = safeLocalStorageGet('lds_input_lang', 'ja');
@@ -14032,9 +14133,8 @@ ${fullText}`;
                         ? ['en-US', 'ja-JP']
                         : (currentInputLanguage === 'tl' ? ['fil-PH', 'ja-JP', 'en-US'] : ['ja-JP', 'en-US']);
                     const todayVocab = getTodayCustomVocabulary();
-                    const mergedVocabulary = todayVocab.length > 0
-                        ? [...CHURCH_CUSTOM_VOCABULARY, ...todayVocab]
-                        : CHURCH_CUSTOM_VOCABULARY;
+                    const mergedVocabulary = buildLiveCustomVocabulary(candidate, todayVocab);
+                    console.log(`[Gemini Live / ${candidate.shortLabel}] 📚 カスタム語彙送信: ${mergedVocabulary.length}語 (上限:${candidate.maxCustomVocab || 100}語, 当日優先:${todayVocab.length}語)`);
                     const setupMessage = {
                         setup: {
                             model: candidate.model,
