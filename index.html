@@ -4638,6 +4638,7 @@ function stripAsrHallucinationFragments(text) {
     t = t.replace(/\*\s+\*{1,2}[^*\n]{2,}(?:\*|$)[\s\S]*$/g, '');
     t = t.replace(/(?:^|\s)\*\s+["'“‘][^*\n]{4,}[\s\S]*$/g, '');
     t = t.replace(/(?:The\s+user\s+(?:wants|is\s+asking)\s+to|The\s+prompt\s+asks\s+for|The\s+goal\s+is\s+to\s+find|The\s+target\s+is\s+the\s+["']?number\s+of|know\s+how\s+to\s+get\s+a\s+specific\s+value|Initial\s+thought\s*:|Self-Correction(?:\/Feedback)?\s*:|Step\s+\d+\s*:\s*Identify\b)[\s\S]*$/i, '');
+    t = t.replace(/\s*"[a-zA-Z_][a-zA-Z0-9_]{1,30}"\s*:\s*(?:["{[\d]|true\b|false\b|null\b)[\s\S]*$/g, '');
     t = t.replace(/(?:\s*\*+)+\s*$/g, '').trim();
     if (t !== text.trim()) {
         const core = t.replace(/[。！？、，,.!?\s*:"'()（）「」『』]+/g, '');
@@ -4659,6 +4660,7 @@ function isCodeOrWebHallucination(text) {
     if (/\bwww\.[a-z0-9-]+(?:\.[a-z]{2,})?/i.test(t)) return true;
     if (/(?:^|[\s/"'(])(?:com|org|net|jp|gov|edu|io)\/[a-z0-9_?=&/%-]+/i.test(t)) return true;
     if (/^\s*\/\/\s*\d*\.?\s*[A-Za-z_]/.test(t)) return true;
+    if (/\b[a-z_][a-z0-9_]{0,24}\s*=\s*[a-z_][a-z0-9_.]*\s*\(/i.test(t)) return true;
     if (/\$\s*O\s*\([^)]+\)\s*\$/i.test(t)) return true;
     if (/\}\s*\}/.test(t) || /\{\s*\{/.test(t)) return true;
     if (/^\s*(?:[\*\-]\s+\*\*|#{1,6}\s+\*\*)/.test(t)) return true;
