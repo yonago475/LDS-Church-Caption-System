@@ -928,7 +928,7 @@
 
                         </h3>
 
-                        <div class="flex items-center space-x-2">
+                        <div class="flex flex-wrap items-center justify-end gap-1.5">
 
                             <button id="downloadTranscriptBtn" class="inline-flex items-center px-2.5 py-1 bg-emerald-50 hover:bg-emerald-100 text-emerald-700 font-semibold text-xs rounded-lg transition-colors border border-emerald-200" title="文字起こしログを保存">
 
@@ -939,6 +939,12 @@
                             <button id="downloadDiagnosticBtn" class="inline-flex items-center px-2.5 py-1 bg-sky-50 hover:bg-sky-100 text-sky-700 font-semibold text-xs rounded-lg transition-colors border border-sky-200" title="API応答時間・エラー等の稼働テレメトリ診断ログを保存">
 
                                 <i class="fa-solid fa-chart-line mr-1"></i> 診断ログ
+
+                            </button>
+
+                            <button id="toggleAutoEmailPanelBtn" type="button" class="inline-flex items-center px-2.5 py-1 bg-rose-50 hover:bg-rose-100 text-rose-700 font-semibold text-xs rounded-lg transition-colors border border-rose-200" title="音声認識ストップ時に字幕ログ・診断ログを自動メール送信（GAS + Gmail）">
+
+                                <i class="fa-solid fa-envelope mr-1"></i> 自動メール
 
                             </button>
 
@@ -954,7 +960,117 @@
 
                             </button>
 
+                            <span id="autoEmailStatusBadge" class="hidden inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-semibold bg-slate-100 text-slate-700 border border-slate-200"></span>
+
                             <span class="text-xs text-slate-400">配信中のログ</span>
+
+                        </div>
+
+                    </div>
+
+
+
+                    <!-- 音声認識ストップ時 自動メール送信設定パネル（ステップ3.63: GAS + Gmail） -->
+
+                    <div id="autoEmailSettingsPanel" class="hidden mb-3 p-3.5 bg-rose-50/70 border border-rose-200 rounded-xl space-y-2.5 text-xs">
+
+                        <div class="flex items-center justify-between">
+
+                            <div class="flex items-center gap-2 font-bold text-rose-900">
+
+                                <i class="fa-solid fa-paper-plane text-rose-600"></i>
+
+                                <span>終了時の自動メール送信（GAS + Gmail・無料）</span>
+
+                            </div>
+
+                            <button id="closeAutoEmailPanelBtn" type="button" class="text-slate-400 hover:text-slate-600 px-1.5 py-0.5 rounded" title="パネルを閉じる">
+
+                                <i class="fa-solid fa-xmark"></i>
+
+                            </button>
+
+                        </div>
+
+                        <p class="text-[11px] text-slate-600 leading-relaxed">
+
+                            「⏹ 音声認識ストップ」を押すと、最終AI翻訳の完了を待ってから <strong>字幕ログ・診断ログ（.txt 2件添付）</strong> を確認操作なしで自動送信します。URLと合言葉はこのPCのブラウザ（localStorage）のみに保存され、外部には公開されません。
+
+                        </p>
+
+                        <div class="grid grid-cols-1 md:grid-cols-12 gap-2 items-center">
+
+                            <label class="md:col-span-5 inline-flex items-center gap-2 font-semibold text-slate-800 cursor-pointer select-none bg-white px-2.5 py-1.5 rounded-lg border border-rose-200">
+
+                                <input id="autoEmailEnabledCheckbox" type="checkbox" class="rounded border-slate-300 text-rose-600 focus:ring-rose-500">
+
+                                <span>音声認識ストップ時に自動送信する</span>
+
+                            </label>
+
+                            <label class="md:col-span-4 inline-flex items-center justify-between gap-2 bg-white px-2.5 py-1.5 rounded-lg border border-rose-200">
+
+                                <span class="text-slate-600 whitespace-nowrap">最小件数ガード:</span>
+
+                                <span class="inline-flex items-center gap-1">
+
+                                    <input id="autoEmailMinCountInput" type="number" min="1" max="50" value="3" class="w-12 px-1.5 py-0.5 text-center border border-slate-300 rounded text-xs font-mono">
+
+                                    <span class="text-slate-500">件以上</span>
+
+                                </span>
+
+                            </label>
+
+                            <button id="copyGasScriptBtn" type="button" class="md:col-span-3 inline-flex items-center justify-center px-2.5 py-1.5 bg-white hover:bg-slate-50 text-slate-700 font-semibold rounded-lg border border-slate-300 transition-colors">
+
+                                <i class="fa-solid fa-copy mr-1 text-slate-500"></i> GASコードをコピー
+
+                            </button>
+
+                        </div>
+
+                        <div class="grid grid-cols-1 md:grid-cols-12 gap-2">
+
+                            <div class="md:col-span-8">
+
+                                <label for="autoEmailGasUrlInput" class="block text-[10px] font-bold text-slate-600 mb-0.5">GAS ウェブアプリ URL（https://script.google.com/macros/s/.../exec）</label>
+
+                                <input id="autoEmailGasUrlInput" type="url" placeholder="https://script.google.com/macros/s/.../exec" class="w-full px-2.5 py-1.5 bg-white border border-slate-300 rounded-lg text-xs font-mono focus:ring-2 focus:ring-rose-400 focus:border-rose-400">
+
+                            </div>
+
+                            <div class="md:col-span-4">
+
+                                <label for="autoEmailTokenInput" class="block text-[10px] font-bold text-slate-600 mb-0.5">合言葉（SECRET_TOKEN）</label>
+
+                                <input id="autoEmailTokenInput" type="password" placeholder="GASと同じ合言葉" class="w-full px-2.5 py-1.5 bg-white border border-slate-300 rounded-lg text-xs font-mono focus:ring-2 focus:ring-rose-400 focus:border-rose-400">
+
+                            </div>
+
+                        </div>
+
+                        <div class="flex flex-wrap items-center gap-2 pt-0.5">
+
+                            <button id="saveAutoEmailSettingsBtn" type="button" class="inline-flex items-center px-3 py-1 bg-rose-600 hover:bg-rose-700 text-white font-semibold rounded-lg transition-colors">
+
+                                <i class="fa-solid fa-floppy-disk mr-1"></i> 設定を保存
+
+                            </button>
+
+                            <button id="testAutoEmailBtn" type="button" class="inline-flex items-center px-2.5 py-1 bg-white hover:bg-amber-50 text-amber-700 font-semibold rounded-lg border border-amber-300 transition-colors">
+
+                                <i class="fa-solid fa-flask mr-1"></i> テスト送信
+
+                            </button>
+
+                            <button id="sendLogsNowEmailBtn" type="button" class="inline-flex items-center px-2.5 py-1 bg-white hover:bg-emerald-50 text-emerald-700 font-semibold rounded-lg border border-emerald-300 transition-colors">
+
+                                <i class="fa-solid fa-envelope-circle-check mr-1"></i> 今すぐ手動送信
+
+                            </button>
+
+                            <span id="autoEmailPanelFeedback" class="text-[11px] text-slate-600"></span>
 
                         </div>
 
@@ -6488,6 +6604,8 @@ function isIncompletePhrase(text) {
 
                 setupDownloadButton();
 
+                setupAutoEmailMailer();
+
                 initPeerHost();
 
                 setupRoomIdControls();
@@ -7976,247 +8094,508 @@ function isIncompletePhrase(text) {
 
 
 
-        // ==================== 文字起こしログ・診断ログのダウンロード ====================
+        // ==================== 文字起こしログ・診断ログ生成（共通化）＆ ダウンロード ＆ 自動メール送信（ステップ3.63） ====================
+
+        function buildTranscriptLogPayload(now = new Date()) {
+            const dateStr = now.toLocaleDateString('ja-JP', { year: 'numeric', month: '2-digit', day: '2-digit' }).replace(/\//g, '-');
+            const header = `末日聖徒イエス・キリスト教会 字幕ログ\nエクスポート日時: ${now.toLocaleString('ja-JP')}\n${'='.repeat(50)}\n\n`;
+
+            let body = '';
+            transcriptHistory.forEach(entry => {
+                const statusMark = entry.paused ? ' [⏸️ 未配信]' : '';
+                if (entry.isEdited && entry.original) {
+                    const editTag = entry.isAi ? '[✨AI文脈補正]' : '[✍️手動修正]';
+                    body += `[${entry.time}]${statusMark} ${editTag}\n  認識原文: ${entry.original}\n  補正配信: ${entry.text}\n`;
+                    if (entry.englishText) {
+                        body += `  英語翻訳: ${entry.englishText}\n`;
+                    }
+                    body += '\n';
+                } else {
+                    body += `[${entry.time}]${statusMark} ${entry.text}\n`;
+                    if (entry.englishText) {
+                        body += `  英語翻訳: ${entry.englishText}\n`;
+                    }
+                }
+            });
+
+            const elapsedMins = aiStats.sessionStartTime ? Math.max(1, Math.round((Date.now() - aiStats.sessionStartTime) / 60000)) : 1;
+            const avgLatency = aiStats.latencyHistory.length > 0 ? Math.round(aiStats.latencyHistory.reduce((a, b) => a + b, 0) / aiStats.latencyHistory.length) : 0;
+            const summary = `\n${'='.repeat(50)}\n` +
+                `【システム稼働サマリー】\n` +
+                `・総処理文数: ${aiStats.totalCaptions} 件\n` +
+                `・Gemini AI補正適用: ${aiStats.aiCorrected} 件\n` +
+                `・ローカル辞書補正/フォールバック: ${aiStats.dictFallbacks} 件\n` +
+                `・平均AI応答速度: ${avgLatency} ms\n` +
+                `・API制限(429) / 保護ガード作動: ${aiStats.rateLimitedCount || 0} 回\n` +
+                `・AIタイムアウト / エラー: ${aiStats.aiTimeouts + aiStats.aiErrors} 件\n` +
+                `・セッション稼働時間: 約 ${elapsedMins} 分\n` +
+                `${'='.repeat(50)}\n`;
+
+            return {
+                fileName: `字幕ログ_${dateStr}.txt`,
+                text: header + body + summary,
+                count: transcriptHistory.length,
+                elapsedMins,
+                avgLatency
+            };
+        }
+
+        function buildDiagnosticLogPayload(now = new Date()) {
+            const dateStr = now.toLocaleDateString('ja-JP', { year: 'numeric', month: '2-digit', day: '2-digit' }).replace(/\//g, '');
+            const timePart = now.toTimeString().split(' ')[0].replace(/:/g, '');
+            const elapsedMins = aiStats.sessionStartTime ? Math.max(1, Math.round((Date.now() - aiStats.sessionStartTime) / 60000)) : 1;
+            const avgLatency = aiStats.latencyHistory.length > 0 ? Math.round(aiStats.latencyHistory.reduce((a, b) => a + b, 0) / aiStats.latencyHistory.length) : 0;
+            const totalReconnects = (liveReconnectStats.amenCount || 0) + (liveReconnectStats.proactiveCount || 0) + (liveReconnectStats.silenceCount || 0) + (liveReconnectStats.unexpectedCount || 0);
+            const avgReconnectMs = totalReconnects > 0 ? Math.round(liveReconnectStats.totalMs / totalReconnects) : 0;
+            const chunkCount = diagnosticTelemetryLogs.filter(e => e.type !== 'ASR_CORRECTION_CANDIDATE').length;
+            const asrCandCount = diagnosticTelemetryLogs.filter(e => e.type === 'ASR_CORRECTION_CANDIDATE').length;
+
+            let diagText = `==================================================\n` +
+                `末日聖徒イエス・キリスト教会 字幕システム 診断テレメトリログ\n` +
+                `エクスポート日時: ${now.toLocaleString('ja-JP')}\n` +
+                `==================================================\n` +
+                `【システム稼働サマリー】\n` +
+                `・総処理チャンク数: ${chunkCount} 件（ASR確定訂正候補: ${asrCandCount} 件）\n` +
+                `・AI文脈補正成功: ${aiStats.aiCorrected} 件\n` +
+                `・辞書フォールバック: ${aiStats.dictFallbacks} 件\n` +
+                `・平均AI応答速度: ${avgLatency} ms\n` +
+                `・APIレート制限(429)検知: ${aiStats.rateLimitedCount || 0} 回\n` +
+                `・タイムアウト/エラー: ${aiStats.aiTimeouts} / ${aiStats.aiErrors} 件\n` +
+                `・Live API 再接続回数: 計 ${totalReconnects} 回 (アーメン計画: ${liveReconnectStats.amenCount}回, 寿命予防: ${liveReconnectStats.proactiveCount || 0}回, 沈黙予防: ${liveReconnectStats.silenceCount}回, 突発復旧/切替: ${liveReconnectStats.unexpectedCount}回)\n` +
+                `・Live API 認識モデル設定: モード=${selectedLiveAsrModelMode} / 現在稼働=${activeLiveAsrModelInfo ? `${activeLiveAsrModelInfo.label}${activeLiveAsrModelInfo.isFallback ? ' (自動退避)' : ''}` : '停止中または未接続'}\n` +
+                `・Live 1 内部思考(CoT)自動浄化/遮断: ${typeof liveCoTStrippedCount !== 'undefined' ? liveCoTStrippedCount : 0} 件\n` +
+                `・Live セッション切替平均速度: ${avgReconnectMs} ms\n` +
+                `・セッション稼働時間: 約 ${elapsedMins} 分\n` +
+                `==================================================\n` +
+                `【Live API セッション再接続・キープアライブ履歴】\n` +
+                (liveReconnectEvents.length === 0
+                    ? `・再接続イベントなし（初期セッションのまま安定継続稼働）\n\n`
+                    : liveReconnectEvents.map(e => {
+                        const reasonDesc = e.reason === 'AMEN' ? 'アーメン検知による計画的再接続' :
+                                           e.reason === 'PROACTIVE_AGE_REFRESH' ? '8.5〜9分到達による予防的セッション更新' :
+                                           e.reason === 'MODEL_CHANGE' ? 'Liveモデル手動切替によるシームレス再接続' :
+                                           e.reason === 'VOCAB_UPDATE' ? '式次第・登壇者語彙の即時反映再接続' :
+                                           e.reason === 'LIVE1_FALLBACK' ? 'Live 1制限/エラー検知による3.5 Live自動退避' :
+                                           (e.reason === 'SILENCE_KEEPALIVE' ? '沈黙3分経過による予防的キープアライブ' : '突発切断による自動復旧');
+                        const detailText = e.detail || e.errorMsg || '';
+                        return `[${e.time}] 理由: ${e.reason}（${reasonDesc}）${e.model ? ` [モデル: ${e.model}]` : ''}\n` +
+                               `  └─ 結果: ${e.success ? `✅ 成功 (${e.latencyMs}ms)${detailText ? ` [詳細: ${detailText}]` : ''}` : `❌ 失敗 (${detailText || '接続エラー'})`}\n`;
+                      }).join('') + '\n') +
+                `==================================================\n` +
+                `【スマホ配信（PeerJS シグナリング）イベント履歴】\n` +
+                (hostPeerEvents.length === 0
+                    ? `・記録なし\n\n`
+                    : hostPeerEvents.map(e => {
+                        const timeLabel = (e.count > 1 && e.lastTime) ? `${e.time}〜${e.lastTime}` : e.time;
+                        const countSuffix = e.count > 1 ? ` (×${e.count}回連続)` : '';
+                        return `[${timeLabel}] ${e.type}${e.detail ? ` - ${e.detail}` : ''}${countSuffix}\n`;
+                    }).join('') + '\n') +
+                `==================================================\n` +
+                `【ミリ秒単位の詳細処理トレース】\n\n`;
+
+            diagnosticTelemetryLogs.forEach(entry => {
+                if (entry.type === 'ASR_CORRECTION_CANDIDATE') {
+                    diagText += `[${entry.timestamp}] 📝 ASR確定訂正候補（重複抑制・類似度 ${entry.similarity}%）\n` +
+                        `  ├─ 先行表示(仮): "${entry.interimText}"\n` +
+                        `  └─ 確定テキスト: "${entry.finalText}"\n\n`;
+                    return;
+                }
+                diagText += `[${entry.time}] #${entry.id} (RPM窓: ${entry.rpmCount}/15, 判定: ${entry.action})\n` +
+                    `  ├─ 認識RAW: "${entry.rawText}"\n` +
+                    `  ├─ [第1段 辞書]: "${entry.dictText}" ${entry.dictChanged ? '(辞書置換あり)' : '(置換なし)'}\n` +
+                    `  ├─ [第2段 Gemini]: ${entry.geminiStatus} (応答: ${entry.latencyMs}ms, モデル: ${entry.geminiModel})\n` +
+                    `  ├─ [補正確定]: "${entry.outputText}" ${entry.isAiApplied ? '[✨AI適用]' : ''}\n` +
+                    (entry.englishText ? `  ├─ [AI英語翻訳]: "${entry.englishText}"\n` : '') +
+                    `  └─ [配信ステータス]: ${entry.action === 'DUPLICATE_SUPPRESSED' ? '⚠️ 重複排除により破棄' : (entry.action === 'ABSORBED_INTO_PARENT' ? '🧹 親カードへ吸収・消去' : (entry.action === 'MANUAL_QUEUED' ? '✍️ 手動キュー格納' : '✅ 配信完了'))}\n\n`;
+            });
+
+            diagText += `==================================================\n` +
+                `末尾 - 診断ログ記録終了 (${diagnosticTelemetryLogs.length}件)\n`;
+
+            return {
+                fileName: `診断ログ_${dateStr}_${timePart}.txt`,
+                text: diagText,
+                count: diagnosticTelemetryLogs.length,
+                chunkCount,
+                elapsedMins,
+                avgLatency
+            };
+        }
+
+        function triggerTextFileDownload(fileName, content) {
+            const blob = new Blob([content], { type: 'text/plain;charset=utf-8' });
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = fileName;
+            document.body.appendChild(a);
+            a.click();
+            document.body.removeChild(a);
+            URL.revokeObjectURL(url);
+        }
 
         function setupDownloadButton() {
-
             if (downloadTranscriptBtn) {
-
                 downloadTranscriptBtn.onclick = function() {
-
                     if (transcriptHistory.length === 0) {
-
                         alert('ダウンロードできるログがありません。音声認識を開始して発話を記録してください。');
-
                         return;
-
                     }
-
-
-
-                    const now = new Date();
-
-                    const dateStr = now.toLocaleDateString('ja-JP', { year: 'numeric', month: '2-digit', day: '2-digit' }).replace(/\//g, '-');
-
-                    const header = `末日聖徒イエス・キリスト教会 字幕ログ\nエクスポート日時: ${now.toLocaleString('ja-JP')}\n${'='.repeat(50)}\n\n`;
-
-
-
-                    let body = '';
-
-                    transcriptHistory.forEach(entry => {
-
-                        const statusMark = entry.paused ? ' [⏸️ 未配信]' : '';
-
-                        if (entry.isEdited && entry.original) {
-
-                            const editTag = entry.isAi ? '[✨AI文脈補正]' : '[✍️手動修正]';
-
-                            body += `[${entry.time}]${statusMark} ${editTag}\n  認識原文: ${entry.original}\n  補正配信: ${entry.text}\n`;
-
-                            if (entry.englishText) {
-
-                                body += `  英語翻訳: ${entry.englishText}\n`;
-
-                            }
-
-                            body += '\n';
-
-                        } else {
-
-                            body += `[${entry.time}]${statusMark} ${entry.text}\n`;
-
-                            if (entry.englishText) {
-
-                                body += `  英語翻訳: ${entry.englishText}\n`;
-
-                            }
-
-                        }
-
-                    });
-
-
-
-                    // システム稼働サマリーの付加
-
-                    const elapsedMins = aiStats.sessionStartTime ? Math.max(1, Math.round((Date.now() - aiStats.sessionStartTime) / 60000)) : 1;
-
-                    const avgLatency = aiStats.latencyHistory.length > 0 ? Math.round(aiStats.latencyHistory.reduce((a, b) => a + b, 0) / aiStats.latencyHistory.length) : 0;
-
-                    const summary = `\n${'='.repeat(50)}\n` +
-
-                        `【システム稼働サマリー】\n` +
-
-                        `・総処理文数: ${aiStats.totalCaptions} 件\n` +
-
-                        `・Gemini AI補正適用: ${aiStats.aiCorrected} 件\n` +
-
-                        `・ローカル辞書補正/フォールバック: ${aiStats.dictFallbacks} 件\n` +
-
-                        `・平均AI応答速度: ${avgLatency} ms\n` +
-
-                        `・API制限(429) / 保護ガード作動: ${aiStats.rateLimitedCount || 0} 回\n` +
-
-                        `・AIタイムアウト / エラー: ${aiStats.aiTimeouts + aiStats.aiErrors} 件\n` +
-
-                        `・セッション稼働時間: 約 ${elapsedMins} 分\n` +
-
-                        `${'='.repeat(50)}\n`;
-
-
-
-                    const blob = new Blob([header + body + summary], { type: 'text/plain;charset=utf-8' });
-
-                    const url = URL.createObjectURL(blob);
-
-                    const a = document.createElement('a');
-
-                    a.href = url;
-
-                    a.download = `字幕ログ_${dateStr}.txt`;
-
-                    document.body.appendChild(a);
-
-                    a.click();
-
-                    document.body.removeChild(a);
-
-                    URL.revokeObjectURL(url);
-
+                    const payload = buildTranscriptLogPayload(new Date());
+                    triggerTextFileDownload(payload.fileName, payload.text);
                 };
-
             }
-
-
 
             if (downloadDiagnosticBtn) {
-
                 downloadDiagnosticBtn.onclick = function() {
-
                     if (diagnosticTelemetryLogs.length === 0) {
-
                         alert('ダウンロードできる診断ログがありません。音声認識を開始して発話を記録してください。');
-
                         return;
-
                     }
-
-
-
-                    const now = new Date();
-
-                    const dateStr = now.toLocaleDateString('ja-JP', { year: 'numeric', month: '2-digit', day: '2-digit' }).replace(/\//g, '');
-
-                    const timePart = now.toTimeString().split(' ')[0].replace(/:/g, '');
-
-                    const elapsedMins = aiStats.sessionStartTime ? Math.max(1, Math.round((Date.now() - aiStats.sessionStartTime) / 60000)) : 1;
-
-                    const avgLatency = aiStats.latencyHistory.length > 0 ? Math.round(aiStats.latencyHistory.reduce((a, b) => a + b, 0) / aiStats.latencyHistory.length) : 0;
-                    const totalReconnects = (liveReconnectStats.amenCount || 0) + (liveReconnectStats.proactiveCount || 0) + (liveReconnectStats.silenceCount || 0) + (liveReconnectStats.unexpectedCount || 0);
-                    const avgReconnectMs = totalReconnects > 0 ? Math.round(liveReconnectStats.totalMs / totalReconnects) : 0;
-
-                    let diagText = `==================================================\n` +
-                        `末日聖徒イエス・キリスト教会 字幕システム 診断テレメトリログ\n` +
-                        `エクスポート日時: ${now.toLocaleString('ja-JP')}\n` +
-                        `==================================================\n` +
-                        `【システム稼働サマリー】\n` +
-                        `・総処理チャンク数: ${diagnosticTelemetryLogs.filter(e => e.type !== 'ASR_CORRECTION_CANDIDATE').length} 件（ASR確定訂正候補: ${diagnosticTelemetryLogs.filter(e => e.type === 'ASR_CORRECTION_CANDIDATE').length} 件）\n` +
-                        `・AI文脈補正成功: ${aiStats.aiCorrected} 件\n` +
-                        `・辞書フォールバック: ${aiStats.dictFallbacks} 件\n` +
-                        `・平均AI応答速度: ${avgLatency} ms\n` +
-                        `・APIレート制限(429)検知: ${aiStats.rateLimitedCount || 0} 回\n` +
-                        `・タイムアウト/エラー: ${aiStats.aiTimeouts} / ${aiStats.aiErrors} 件\n` +
-                        `・Live API 再接続回数: 計 ${totalReconnects} 回 (アーメン計画: ${liveReconnectStats.amenCount}回, 寿命予防: ${liveReconnectStats.proactiveCount || 0}回, 沈黙予防: ${liveReconnectStats.silenceCount}回, 突発復旧/切替: ${liveReconnectStats.unexpectedCount}回)\n` +
-                        `・Live API 認識モデル設定: モード=${selectedLiveAsrModelMode} / 現在稼働=${activeLiveAsrModelInfo ? `${activeLiveAsrModelInfo.label}${activeLiveAsrModelInfo.isFallback ? ' (自動退避)' : ''}` : '停止中または未接続'}\n` +
-                        `・Live 1 内部思考(CoT)自動浄化/遮断: ${typeof liveCoTStrippedCount !== 'undefined' ? liveCoTStrippedCount : 0} 件\n` +
-                        `・Live セッション切替平均速度: ${avgReconnectMs} ms\n` +
-                        `・セッション稼働時間: 約 ${elapsedMins} 分\n` +
-                        `==================================================\n` +
-                        `【Live API セッション再接続・キープアライブ履歴】\n` +
-                        (liveReconnectEvents.length === 0
-                            ? `・再接続イベントなし（初期セッションのまま安定継続稼働）\n\n`
-                            : liveReconnectEvents.map(e => {
-                                const reasonDesc = e.reason === 'AMEN' ? 'アーメン検知による計画的再接続' :
-                                                   e.reason === 'PROACTIVE_AGE_REFRESH' ? '8.5〜9分到達による予防的セッション更新' :
-                                                   e.reason === 'MODEL_CHANGE' ? 'Liveモデル手動切替によるシームレス再接続' :
-                                                   e.reason === 'VOCAB_UPDATE' ? '式次第・登壇者語彙の即時反映再接続' :
-                                                   e.reason === 'LIVE1_FALLBACK' ? 'Live 1制限/エラー検知による3.5 Live自動退避' :
-                                                   (e.reason === 'SILENCE_KEEPALIVE' ? '沈黙3分経過による予防的キープアライブ' : '突発切断による自動復旧');
-                                const detailText = e.detail || e.errorMsg || '';
-                                return `[${e.time}] 理由: ${e.reason}（${reasonDesc}）${e.model ? ` [モデル: ${e.model}]` : ''}\n` +
-                                       `  └─ 結果: ${e.success ? `✅ 成功 (${e.latencyMs}ms)${detailText ? ` [詳細: ${detailText}]` : ''}` : `❌ 失敗 (${detailText || '接続エラー'})`}\n`;
-                              }).join('') + '\n') +
-                        `==================================================\n` +
-                        `【スマホ配信（PeerJS シグナリング）イベント履歴】\n` +
-                        (hostPeerEvents.length === 0
-                            ? `・記録なし\n\n`
-                            : hostPeerEvents.map(e => {
-                                const timeLabel = (e.count > 1 && e.lastTime) ? `${e.time}〜${e.lastTime}` : e.time;
-                                const countSuffix = e.count > 1 ? ` (×${e.count}回連続)` : '';
-                                return `[${timeLabel}] ${e.type}${e.detail ? ` - ${e.detail}` : ''}${countSuffix}\n`;
-                            }).join('') + '\n') +
-                        `==================================================\n` +
-                        `【ミリ秒単位の詳細処理トレース】\n\n`;
-
-
-
-                    diagnosticTelemetryLogs.forEach(entry => {
-
-                        // ステップ3.35: ASR確定訂正候補（ステップ3.32）は専用書式で出力（#undefined 表示の修正）
-                        if (entry.type === 'ASR_CORRECTION_CANDIDATE') {
-                            diagText += `[${entry.timestamp}] 📝 ASR確定訂正候補（重複抑制・類似度 ${entry.similarity}%）\n` +
-                                `  ├─ 先行表示(仮): "${entry.interimText}"\n` +
-                                `  └─ 確定テキスト: "${entry.finalText}"\n\n`;
-                            return;
-                        }
-
-                        diagText += `[${entry.time}] #${entry.id} (RPM窓: ${entry.rpmCount}/15, 判定: ${entry.action})\n` +
-
-                            `  ├─ 認識RAW: "${entry.rawText}"\n` +
-
-                            `  ├─ [第1段 辞書]: "${entry.dictText}" ${entry.dictChanged ? '(辞書置換あり)' : '(置換なし)'}\n` +
-
-                            `  ├─ [第2段 Gemini]: ${entry.geminiStatus} (応答: ${entry.latencyMs}ms, モデル: ${entry.geminiModel})\n` +
-
-                            `  ├─ [補正確定]: "${entry.outputText}" ${entry.isAiApplied ? '[✨AI適用]' : ''}\n` +
-
-                            (entry.englishText ? `  ├─ [AI英語翻訳]: "${entry.englishText}"\n` : '') +
-
-                            `  └─ [配信ステータス]: ${entry.action === 'DUPLICATE_SUPPRESSED' ? '⚠️ 重複排除により破棄' : (entry.action === 'ABSORBED_INTO_PARENT' ? '🧹 親カードへ吸収・消去' : (entry.action === 'MANUAL_QUEUED' ? '✍️ 手動キュー格納' : '✅ 配信完了'))}\n\n`;
-
-                    });
-
-
-
-                    diagText += `==================================================\n` +
-
-                        `末尾 - 診断ログ記録終了 (${diagnosticTelemetryLogs.length}件)\n`;
-
-
-
-                    const blob = new Blob([diagText], { type: 'text/plain;charset=utf-8' });
-
-                    const url = URL.createObjectURL(blob);
-
-                    const a = document.createElement('a');
-
-                    a.href = url;
-
-                    a.download = `診断ログ_${dateStr}_${timePart}.txt`;
-
-                    document.body.appendChild(a);
-
-                    a.click();
-
-                    document.body.removeChild(a);
-
-                    URL.revokeObjectURL(url);
-
+                    const payload = buildDiagnosticLogPayload(new Date());
+                    triggerTextFileDownload(payload.fileName, payload.text);
                 };
+            }
+        }
 
+        // ==================== GAS + Gmail ログ自動メール送信（ステップ3.63） ====================
+        const AUTO_EMAIL_STORAGE_KEYS = {
+            enabled: 'lds_auto_email_enabled',
+            gasUrl: 'lds_auto_email_gas_url',
+            token: 'lds_auto_email_token',
+            minCount: 'lds_auto_email_min_count'
+        };
+        let autoEmailInFlight = false;
+        let lastAutoEmailedSignature = '';
+        let autoEmailPendingTimer = null;
+
+        // 「GASコードをコピー」ボタン用テンプレート（gas/auto_log_mailer.gs と同一内容・単一ファイル完結）
+        const GAS_AUTO_MAILER_TEMPLATE = [
+            'const CONFIG = {',
+            "  TO_EMAIL: 'your-address@gmail.com', // 宛先メールアドレス",
+            "  SECRET_TOKEN: 'CHANGE_ME_TO_YOUR_SECRET_TOKEN', // 字幕システムと同じ合言葉",
+            "  SUBJECT_PREFIX: '[LDS字幕システム]'",
+            '};',
+            'function doPost(e) {',
+            '  try {',
+            "    if (!e || !e.postData || !e.postData.contents) return jsonResponse({ ok: false, error: '送信データが空です。' });",
+            '    const payload = JSON.parse(e.postData.contents);',
+            "    if (!CONFIG.SECRET_TOKEN || CONFIG.SECRET_TOKEN === 'CHANGE_ME_TO_YOUR_SECRET_TOKEN') return jsonResponse({ ok: false, error: 'GAS側の SECRET_TOKEN を変更してください。' });",
+            "    if (!payload.token || String(payload.token) !== String(CONFIG.SECRET_TOKEN)) return jsonResponse({ ok: false, error: '合言葉（トークン）が一致しません。' });",
+            "    if (!CONFIG.TO_EMAIL || CONFIG.TO_EMAIL === 'your-address@gmail.com') return jsonResponse({ ok: false, error: 'GAS側の TO_EMAIL を変更してください。' });",
+            '    const blobs = [];',
+            "    if (payload.transcriptText && payload.transcriptText.trim()) blobs.push(Utilities.newBlob(payload.transcriptText, 'text/plain; charset=utf-8', sanitizeFileName(payload.transcriptFileName || '字幕ログ.txt')));",
+            "    if (payload.diagnosticText && payload.diagnosticText.trim()) blobs.push(Utilities.newBlob(payload.diagnosticText, 'text/plain; charset=utf-8', sanitizeFileName(payload.diagnosticFileName || '診断ログ.txt')));",
+            "    if (blobs.length === 0) return jsonResponse({ ok: false, error: '添付できるログ本文がありません。' });",
+            "    const subject = payload.subject ? String(payload.subject).slice(0, 180) : CONFIG.SUBJECT_PREFIX + ' 集会ログ自動送信';",
+            "    const body = payload.body ? String(payload.body) : '字幕ログおよび診断ログを添付して自動送信しました。';",
+            "    GmailApp.sendEmail(CONFIG.TO_EMAIL, subject, body, { attachments: blobs, name: 'LDS字幕システム 自動送信' });",
+            '    return jsonResponse({ ok: true, attachedCount: blobs.length, sentAt: new Date().toISOString() });',
+            '  } catch (err) {',
+            '    return jsonResponse({ ok: false, error: (err && err.message) ? err.message : String(err) });',
+            '  }',
+            '}',
+            "function doGet() { return jsonResponse({ ok: true, service: 'LDS Caption Auto Log Mailer' }); }",
+            "function sanitizeFileName(name) { return String(name || 'log.txt').replace(/[\\\\/:*?\"<>|]/g, '_').slice(0, 120); }",
+            'function jsonResponse(obj) { return ContentService.createTextOutput(JSON.stringify(obj)).setMimeType(ContentService.MimeType.JSON); }'
+        ].join('\n');
+
+        function getAutoEmailConfig() {
+            const rawMin = parseInt(safeLocalStorageGet(AUTO_EMAIL_STORAGE_KEYS.minCount, '3'), 10);
+            const minCount = (!isNaN(rawMin) && rawMin >= 1 && rawMin <= 50) ? rawMin : 3;
+            return {
+                enabled: safeLocalStorageGet(AUTO_EMAIL_STORAGE_KEYS.enabled, 'false') === 'true',
+                gasUrl: (safeLocalStorageGet(AUTO_EMAIL_STORAGE_KEYS.gasUrl, '') || '').trim(),
+                token: (safeLocalStorageGet(AUTO_EMAIL_STORAGE_KEYS.token, '') || '').trim(),
+                minCount
+            };
+        }
+
+        function computeAutoEmailLogSignature() {
+            const tLen = Array.isArray(transcriptHistory) ? transcriptHistory.length : 0;
+            const dLen = Array.isArray(diagnosticTelemetryLogs) ? diagnosticTelemetryLogs.length : 0;
+            const lastT = tLen > 0 ? (transcriptHistory[tLen - 1].time || '') + ':' + (transcriptHistory[tLen - 1].text || '').slice(0, 20) : '';
+            const lastD = dLen > 0 ? (diagnosticTelemetryLogs[dLen - 1].time || diagnosticTelemetryLogs[dLen - 1].timestamp || '') : '';
+            return `${tLen}|${dLen}|${lastT}|${lastD}`;
+        }
+
+        function setAutoEmailStatus(state, message, showRetry = false) {
+            const badge = document.getElementById('autoEmailStatusBadge');
+            const feedback = document.getElementById('autoEmailPanelFeedback');
+            if (feedback) feedback.textContent = message || '';
+            if (!badge) return;
+
+            if (!state || state === 'idle') {
+                badge.classList.add('hidden');
+                badge.innerHTML = '';
+                return;
             }
 
+            badge.classList.remove('hidden');
+            const styleMap = {
+                waiting: 'bg-amber-50 text-amber-700 border-amber-200',
+                sending: 'bg-sky-50 text-sky-700 border-sky-200',
+                sent: 'bg-emerald-50 text-emerald-700 border-emerald-200',
+                skipped: 'bg-slate-100 text-slate-600 border-slate-200',
+                error: 'bg-rose-50 text-rose-700 border-rose-200 cursor-pointer hover:bg-rose-100'
+            };
+            badge.className = `inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-semibold border ${styleMap[state] || styleMap.skipped}`;
+            badge.textContent = message + (showRetry ? '（クリックで再送）' : '');
+            badge.onclick = showRetry ? () => sendLogsViaGasWebhook({ mode: 'manual' }) : null;
+        }
+
+        async function sendLogsViaGasWebhook({ mode = 'auto' } = {}) {
+            if (autoEmailInFlight) {
+                return { ok: false, skipped: true, reason: 'already_in_flight' };
+            }
+
+            const cfg = getAutoEmailConfig();
+            if (!cfg.gasUrl || !/^https:\/\/script\.google\.com\/macros\/s\/[^/]+\/exec(?:\?.*)?$/i.test(cfg.gasUrl)) {
+                const msg = 'GAS ウェブアプリ URL が未設定または形式が正しくありません。';
+                setAutoEmailStatus('error', `⚠️ ${msg}`, false);
+                return { ok: false, error: msg };
+            }
+            if (!cfg.token) {
+                const msg = '合言葉（SECRET_TOKEN）を入力して保存してください。';
+                setAutoEmailStatus('error', `⚠️ ${msg}`, false);
+                return { ok: false, error: msg };
+            }
+
+            const now = new Date();
+            const isTest = (mode === 'test');
+            let transcriptPayload = null;
+            let diagnosticPayload = null;
+            let subject = '';
+            let body = '';
+
+            if (isTest) {
+                const stamp = now.toLocaleString('ja-JP');
+                transcriptPayload = {
+                    fileName: 'テスト_字幕ログ.txt',
+                    text: `LDS字幕システム 自動メール送信テスト\n送信日時: ${stamp}\nこのメールが届いていれば接続設定は正常です。\n`
+                };
+                diagnosticPayload = {
+                    fileName: 'テスト_診断ログ.txt',
+                    text: `LDS字幕システム 診断ログ添付テスト\n送信日時: ${stamp}\n添付ファイル2件の自動送信テスト成功。\n`
+                };
+                subject = `[LDS字幕システム] 接続テスト (${now.toLocaleDateString('ja-JP')})`;
+                body = `字幕システムからのテスト送信です。\n送信日時: ${stamp}\n本番では音声認識ストップ時に字幕ログ・診断ログの2ファイルが自動添付されます。`;
+            } else {
+                const tCount = Array.isArray(transcriptHistory) ? transcriptHistory.length : 0;
+                const dCount = Array.isArray(diagnosticTelemetryLogs) ? diagnosticTelemetryLogs.length : 0;
+                if (tCount === 0 && dCount === 0) {
+                    setAutoEmailStatus('skipped', '📧 送信対象のログがありません', false);
+                    return { ok: false, skipped: true, reason: 'empty_logs' };
+                }
+                if (mode === 'auto') {
+                    const effectiveCount = Math.max(tCount, dCount);
+                    if (effectiveCount < cfg.minCount) {
+                        setAutoEmailStatus('skipped', `📧 ${effectiveCount}件のため自動送信スキップ（最小${cfg.minCount}件）`, false);
+                        return { ok: false, skipped: true, reason: 'below_min_count' };
+                    }
+                    const sig = computeAutoEmailLogSignature();
+                    if (sig === lastAutoEmailedSignature) {
+                        return { ok: false, skipped: true, reason: 'duplicate_signature' };
+                    }
+                }
+
+                transcriptPayload = tCount > 0 ? buildTranscriptLogPayload(now) : { fileName: '', text: '' };
+                diagnosticPayload = dCount > 0 ? buildDiagnosticLogPayload(now) : { fileName: '', text: '' };
+
+                const elapsedMins = aiStats.sessionStartTime ? Math.max(1, Math.round((Date.now() - aiStats.sessionStartTime) / 60000)) : 1;
+                const avgLatency = aiStats.latencyHistory.length > 0 ? Math.round(aiStats.latencyHistory.reduce((a, b) => a + b, 0) / aiStats.latencyHistory.length) : 0;
+                const dateLabel = now.toLocaleDateString('ja-JP', { year: 'numeric', month: '2-digit', day: '2-digit' });
+                const timeLabel = now.toTimeString().slice(0, 5);
+                subject = `[LDS字幕システム] 集会ログ ${dateLabel} ${timeLabel} (${tCount}文 / AI:${aiStats.aiCorrected}件)`;
+                body = [
+                    `音声認識終了に伴い、字幕ログと診断ログを自動送信しました。`,
+                    ``,
+                    `【稼働サマリー】`,
+                    `・エクスポート日時: ${now.toLocaleString('ja-JP')}`,
+                    `・セッション稼働時間: 約 ${elapsedMins} 分`,
+                    `・字幕ログ件数: ${tCount} 件`,
+                    `・診断ログ件数: ${dCount} 件`,
+                    `・AI文脈補正成功: ${aiStats.aiCorrected} 件`,
+                    `・辞書フォールバック: ${aiStats.dictFallbacks} 件`,
+                    `・平均AI応答速度: ${avgLatency} ms`,
+                    `・API制限(429)検知: ${aiStats.rateLimitedCount || 0} 回`,
+                    `・タイムアウト/エラー: ${aiStats.aiTimeouts} / ${aiStats.aiErrors} 件`,
+                    `・Live 1 思考(CoT)遮断: ${typeof liveCoTStrippedCount !== 'undefined' ? liveCoTStrippedCount : 0} 件`
+                ].join('\n');
+            }
+
+            const requestBody = JSON.stringify({
+                token: cfg.token,
+                subject,
+                body,
+                transcriptFileName: transcriptPayload.fileName,
+                transcriptText: transcriptPayload.text,
+                diagnosticFileName: diagnosticPayload.fileName,
+                diagnosticText: diagnosticPayload.text
+            });
+
+            autoEmailInFlight = true;
+            setAutoEmailStatus('sending', isTest ? '📧 テスト送信中...' : '📧 ログ自動送信中...', false);
+
+            const ctrl = new AbortController();
+            const tid = setTimeout(() => ctrl.abort(), 25000);
+            try {
+                // GAS 特有の CORS プリフライト（OPTIONS）を回避するため text/plain Simple POST で送信
+                const res = await fetch(cfg.gasUrl, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+                    body: requestBody,
+                    signal: ctrl.signal
+                });
+                clearTimeout(tid);
+
+                const rawText = await res.text();
+                let parsed = null;
+                try { parsed = JSON.parse(rawText); } catch (pe) {}
+
+                if (!res.ok) {
+                    throw new Error(`HTTP ${res.status}${res.statusText ? ' ' + res.statusText : ''}`);
+                }
+                if (!parsed || parsed.ok !== true) {
+                    throw new Error((parsed && parsed.error) ? parsed.error : 'GAS応答を確認できませんでした');
+                }
+
+                if (!isTest) {
+                    lastAutoEmailedSignature = computeAutoEmailLogSignature();
+                }
+                const hhmm = now.toTimeString().slice(0, 5);
+                setAutoEmailStatus('sent', isTest ? `✅ テスト送信完了 (${hhmm})` : `✅ メール送信完了 (${hhmm})`, false);
+                console.log(`[AutoEmail] 送信完了 (mode=${mode}, attached=${parsed.attachedCount || 0})`);
+                return { ok: true, attachedCount: parsed.attachedCount || 0 };
+            } catch (err) {
+                clearTimeout(tid);
+                const msg = (err && err.name === 'AbortError') ? 'タイムアウト (25秒)' : (err ? err.message : '送信エラー');
+                console.warn('[AutoEmail] 送信失敗:', msg);
+                setAutoEmailStatus('error', `⚠️ 送信失敗: ${msg}`, !isTest);
+                return { ok: false, error: msg };
+            } finally {
+                autoEmailInFlight = false;
+            }
+        }
+
+        function scheduleAutoEmailAfterStop() {
+            const cfg = getAutoEmailConfig();
+            if (!cfg.enabled || !cfg.gasUrl || !cfg.token) return;
+
+            if (autoEmailPendingTimer) {
+                clearTimeout(autoEmailPendingTimer);
+                autoEmailPendingTimer = null;
+            }
+
+            setAutoEmailStatus('waiting', '📧 最終AI翻訳の完了を待機中...', false);
+            const waitStart = Date.now();
+            const MAX_WAIT_MS = 10000;
+
+            const pollAndSend = async () => {
+                autoEmailPendingTimer = null;
+                // 認識停止直後に stopGeminiLiveTranscribe() が吐き出した残余文も確実に最終フラッシュ
+                if (typeof batchBuffer !== 'undefined' && Array.isArray(batchBuffer) && batchBuffer.length > 0 && typeof flushBatchBuffer === 'function' && !isBatchFlushing) {
+                    flushBatchBuffer(true);
+                }
+                const stillBusy = (typeof isBatchFlushing !== 'undefined' && isBatchFlushing) ||
+                                  (typeof batchBuffer !== 'undefined' && Array.isArray(batchBuffer) && batchBuffer.length > 0);
+                if (stillBusy && (Date.now() - waitStart) < MAX_WAIT_MS) {
+                    autoEmailPendingTimer = setTimeout(pollAndSend, 300);
+                    return;
+                }
+                await sendLogsViaGasWebhook({ mode: 'auto' });
+            };
+
+            autoEmailPendingTimer = setTimeout(pollAndSend, 250);
+        }
+
+        function setupAutoEmailMailer() {
+            const toggleBtn = document.getElementById('toggleAutoEmailPanelBtn');
+            const closeBtn = document.getElementById('closeAutoEmailPanelBtn');
+            const panel = document.getElementById('autoEmailSettingsPanel');
+            const enabledCb = document.getElementById('autoEmailEnabledCheckbox');
+            const minCountInput = document.getElementById('autoEmailMinCountInput');
+            const gasUrlInput = document.getElementById('autoEmailGasUrlInput');
+            const tokenInput = document.getElementById('autoEmailTokenInput');
+            const saveBtn = document.getElementById('saveAutoEmailSettingsBtn');
+            const testBtn = document.getElementById('testAutoEmailBtn');
+            const sendNowBtn = document.getElementById('sendLogsNowEmailBtn');
+            const copyGasBtn = document.getElementById('copyGasScriptBtn');
+            const feedback = document.getElementById('autoEmailPanelFeedback');
+
+            if (!panel || !toggleBtn) return;
+
+            const cfg = getAutoEmailConfig();
+            if (enabledCb) enabledCb.checked = cfg.enabled;
+            if (minCountInput) minCountInput.value = String(cfg.minCount);
+            if (gasUrlInput) gasUrlInput.value = cfg.gasUrl;
+            if (tokenInput) tokenInput.value = cfg.token;
+
+            const refreshToggleBtnStyle = (isOn) => {
+                toggleBtn.innerHTML = isOn
+                    ? '<i class="fa-solid fa-envelope-circle-check mr-1 text-emerald-600"></i> 自動メール: ON'
+                    : '<i class="fa-solid fa-envelope mr-1"></i> 自動メール';
+                toggleBtn.className = isOn
+                    ? 'inline-flex items-center px-2.5 py-1 bg-emerald-50 hover:bg-emerald-100 text-emerald-800 font-semibold text-xs rounded-lg transition-colors border border-emerald-300'
+                    : 'inline-flex items-center px-2.5 py-1 bg-rose-50 hover:bg-rose-100 text-rose-700 font-semibold text-xs rounded-lg transition-colors border border-rose-200';
+            };
+            refreshToggleBtnStyle(cfg.enabled);
+
+            const persistSettings = (showMsg = true) => {
+                const isOn = !!(enabledCb && enabledCb.checked);
+                const urlVal = gasUrlInput ? gasUrlInput.value.trim() : '';
+                const tokenVal = tokenInput ? tokenInput.value.trim() : '';
+                const minVal = Math.max(1, Math.min(50, parseInt((minCountInput && minCountInput.value) || '3', 10) || 3));
+                if (minCountInput) minCountInput.value = String(minVal);
+                safeLocalStorageSet(AUTO_EMAIL_STORAGE_KEYS.enabled, isOn ? 'true' : 'false');
+                safeLocalStorageSet(AUTO_EMAIL_STORAGE_KEYS.gasUrl, urlVal);
+                safeLocalStorageSet(AUTO_EMAIL_STORAGE_KEYS.token, tokenVal);
+                safeLocalStorageSet(AUTO_EMAIL_STORAGE_KEYS.minCount, String(minVal));
+                refreshToggleBtnStyle(isOn);
+                if (showMsg && feedback) {
+                    feedback.textContent = isOn ? '✅ 設定を保存しました（終了時に自動送信 ON）' : '✅ 設定を保存しました（自動送信 OFF）';
+                }
+            };
+
+            toggleBtn.onclick = () => panel.classList.toggle('hidden');
+            if (closeBtn) closeBtn.onclick = () => panel.classList.add('hidden');
+            if (saveBtn) saveBtn.onclick = () => persistSettings(true);
+            if (enabledCb) enabledCb.onchange = () => persistSettings(true);
+
+            if (testBtn) {
+                testBtn.onclick = async () => {
+                    persistSettings(false);
+                    testBtn.disabled = true;
+                    try {
+                        await sendLogsViaGasWebhook({ mode: 'test' });
+                    } finally {
+                        testBtn.disabled = false;
+                    }
+                };
+            }
+
+            if (sendNowBtn) {
+                sendNowBtn.onclick = async () => {
+                    persistSettings(false);
+                    sendNowBtn.disabled = true;
+                    try {
+                        await sendLogsViaGasWebhook({ mode: 'manual' });
+                    } finally {
+                        sendNowBtn.disabled = false;
+                    }
+                };
+            }
+
+            if (copyGasBtn) {
+                copyGasBtn.onclick = async () => {
+                    try {
+                        await navigator.clipboard.writeText(GAS_AUTO_MAILER_TEMPLATE);
+                        if (feedback) feedback.textContent = '📋 GASスクリプトをコピーしました（script.google.com に貼り付けてください）';
+                    } catch (e) {
+                        if (feedback) feedback.textContent = '⚠️ コピー失敗: gas/auto_log_mailer.gs を直接開いてコピーしてください';
+                    }
+                };
+            }
         }
 
 
@@ -16143,6 +16522,11 @@ ${fullText}`;
                     notifyHostActivity('idle');
 
                     interimText.textContent = '「▶ 音声認識スタート」を押して発話してください...';
+
+                    // ステップ3.63: 音声認識ストップ時（手動停止操作のみ）、最終AI翻訳の完了を待ってから自動メール送信（確認なし）
+                    if (typeof scheduleAutoEmailAfterStop === 'function') {
+                        scheduleAutoEmailAfterStop();
+                    }
 
                 } else {
 
