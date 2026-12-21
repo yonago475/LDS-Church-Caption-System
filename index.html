@@ -1357,8 +1357,8 @@
             </div>
 
             <!-- Language & View Settings Controls -->
-            <div class="bg-white rounded-xl px-2.5 py-1.5 sm:px-3.5 sm:py-2 shadow-sm border border-slate-200 flex items-center justify-between gap-2 shrink-0">
-                <div class="flex items-center gap-1.5 shrink-0">
+            <div class="bg-white rounded-xl px-2 py-1.5 sm:px-3.5 sm:py-2 shadow-sm border border-slate-200 flex items-center justify-between gap-1.5 sm:gap-2 shrink-0">
+                <div class="flex items-center gap-1 sm:gap-1.5 shrink-0">
                     <i class="fa-solid fa-language text-indigo-600 text-sm sm:text-base"></i>
                     <label for="targetLangSelect" id="viewerLangLabel" class="text-[11px] sm:text-xs font-bold text-slate-500 uppercase tracking-wider cursor-pointer whitespace-nowrap">表示言語 / Language</label>
                 </div>
@@ -1380,10 +1380,10 @@
                     <span id="viewerSubtextToggleText">併記</span>
                 </button>
 
-                <!-- プライバシーポリシー & 免責事項ボタン（上部言語バーの右端へ移設） -->
-                <button id="viewerPrivacyBtn" type="button" class="text-[10px] sm:text-xs text-slate-500 hover:text-indigo-600 px-2 py-1 rounded-lg bg-slate-100 hover:bg-slate-200 border border-slate-200 flex items-center gap-1 transition-colors shrink-0 cursor-pointer shadow-xs" title="プライバシーポリシー・免責事項" aria-label="利用規約とプライバシーポリシー">
-                    <i class="fa-solid fa-shield-halved text-[9px] sm:text-[10px] text-indigo-500"></i>
-                    <span id="viewerPrivacyBtnText">規約</span>
+                <!-- プライバシーポリシー & 免責事項ボタン（スマホ幅ではアイコンのみ表示にして言語選択幅を確保） -->
+                <button id="viewerPrivacyBtn" type="button" class="text-[10px] sm:text-xs text-slate-500 hover:text-indigo-600 px-2 py-1 min-w-[28px] rounded-lg bg-slate-100 hover:bg-slate-200 border border-slate-200 flex items-center justify-center sm:gap-1 transition-colors shrink-0 cursor-pointer shadow-xs" title="プライバシーポリシー・免責事項" aria-label="利用規約とプライバシーポリシー">
+                    <i class="fa-solid fa-shield-halved text-xs sm:text-[10px] text-indigo-500" aria-hidden="true"></i>
+                    <span id="viewerPrivacyBtnText" class="hidden sm:inline">規約</span>
                 </button>
             </div>
 
@@ -7138,6 +7138,12 @@ function isIncompletePhrase(text) {
             const viewerPrivacyBtnText = document.getElementById('viewerPrivacyBtnText');
             if (viewerPrivacyBtnText && s.policyBtn) {
                 viewerPrivacyBtnText.textContent = s.policyBtn;
+            }
+            // スマホ時はアイコンのみ表示となるため、ツールチップとaria-labelも選択言語に同期
+            const viewerPrivacyBtn = document.getElementById('viewerPrivacyBtn');
+            if (viewerPrivacyBtn && s.policyBtn) {
+                viewerPrivacyBtn.title = s.policyBtn;
+                viewerPrivacyBtn.setAttribute('aria-label', s.policyBtn);
             }
             const privacyModalTitle = document.getElementById('privacyModalTitle');
             if (privacyModalTitle && s.policyTitle) {
