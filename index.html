@@ -242,50 +242,54 @@
         <div id="hostSection" class="hidden flex-col gap-2 flex-1 min-h-0 overflow-hidden">
 
             <!-- ① 最上部1行コントロールバー（メイン操作＋接続テスト＋状態・モーダル起動） -->
-            <div class="bg-white rounded-xl px-3 py-2 shadow-xs border border-slate-200 shrink-0 space-y-2">
-                <div class="flex flex-wrap items-center justify-between gap-2">
+            <div class="bg-white rounded-xl px-2.5 py-2 shadow-xs border border-slate-200 shrink-0 space-y-2">
+                <div class="flex flex-wrap items-center justify-between gap-1.5">
                     <!-- 左：メイン操作ボタン群 -->
-                    <div class="flex flex-wrap items-center gap-1.5">
-                        <button id="toggleRecognitionBtn" type="button" class="inline-flex items-center justify-center px-3.5 py-2 bg-indigo-600 hover:bg-indigo-700 text-white font-semibold rounded-lg shadow-xs transition-all text-xs cursor-pointer">
+                    <div class="flex flex-wrap items-center gap-1">
+                        <button id="toggleRecognitionBtn" type="button" class="inline-flex items-center justify-center px-2.5 py-2 bg-indigo-600 hover:bg-indigo-700 text-white font-semibold rounded-lg shadow-xs transition-all text-xs cursor-pointer">
                             <i class="fa-solid fa-play mr-1.5" id="playIcon"></i>
                             <span id="recognizeBtnText">音声認識スタート</span>
                         </button>
 
-                        <button id="togglePauseBtn" type="button" class="inline-flex items-center justify-center px-3 py-2 bg-amber-500 hover:bg-amber-600 text-white font-semibold rounded-lg shadow-xs transition-all text-xs cursor-pointer">
-                            <i class="fa-solid fa-pause mr-1.5" id="pauseIcon"></i>
+                        <button id="togglePauseBtn" type="button" class="inline-flex items-center justify-center px-2.5 py-2 bg-amber-500 hover:bg-amber-600 text-white font-semibold rounded-lg shadow-xs transition-all text-xs cursor-pointer">
+                            <i class="fa-solid fa-pause mr-1" id="pauseIcon"></i>
                             <span id="pauseBtnText">一時停止</span>
                         </button>
 
-                        <button id="clearTranscriptsBtn" type="button" class="inline-flex items-center justify-center px-2.5 py-2 bg-slate-100 hover:bg-slate-200 text-slate-700 font-medium rounded-lg transition-all text-xs cursor-pointer" title="表示中のログをクリア">
+                        <button id="clearTranscriptsBtn" type="button" class="inline-flex items-center justify-center px-2 py-2 bg-slate-100 hover:bg-slate-200 text-slate-700 font-medium rounded-lg transition-all text-xs cursor-pointer" title="表示中のログをクリア">
                             <i class="fa-solid fa-trash-can mr-1"></i> クリア
                         </button>
 
-                        <button id="hostQuickTestGeminiBtn" type="button" class="inline-flex items-center justify-center px-2.5 py-2 bg-purple-600 hover:bg-purple-700 text-white font-semibold rounded-lg shadow-xs transition-all text-xs cursor-pointer" title="開始前のGemini API接続テストを実行">
+                        <button id="hostQuickTestGeminiBtn" type="button" class="inline-flex items-center justify-center px-2 py-2 bg-purple-600 hover:bg-purple-700 text-white font-semibold rounded-lg shadow-xs transition-all text-xs cursor-pointer" title="開始前のGemini API接続テストを実行">
                             <i class="fa-solid fa-bolt mr-1 text-amber-300"></i> 接続テスト
                         </button>
                     </div>
 
-                    <!-- 右：稼働ステータス＆3モーダル起動ボタン -->
-                    <div class="flex items-center gap-1.5 ml-auto shrink-0">
+                    <!-- 右：稼働ステータス＆モーダル起動ボタン -->
+                    <div class="flex items-center gap-1 ml-auto shrink-0">
                         <span id="broadcastPauseBadge" class="hidden px-2 py-0.5 rounded-full text-[11px] font-semibold bg-amber-100 text-amber-800 border border-amber-300 animate-pulse">
                             <i class="fa-solid fa-pause mr-0.5"></i> ポーズ中
                         </span>
 
-                        <span id="speechStatus" class="inline-flex items-center px-2.5 py-1 rounded-full text-[11px] font-semibold bg-slate-100 text-slate-600">
-                            <span class="w-2 h-2 mr-1.5 rounded-full bg-slate-400"></span> 停止中
+                        <span id="speechStatus" class="inline-flex items-center px-2 py-1 rounded-full text-[11px] font-semibold bg-slate-100 text-slate-600">
+                            <span class="w-2 h-2 mr-1 rounded-full bg-slate-400"></span> 停止中
                         </span>
 
-                        <button id="openQrModalBtn" type="button" class="inline-flex items-center gap-1 px-2.5 py-1.5 bg-indigo-50 hover:bg-indigo-100 text-indigo-700 border border-indigo-200 rounded-lg text-xs font-bold transition-colors cursor-pointer" title="聴講者用QRコード・ルームIDを表示">
+                        <button id="showTodayContextBarBtn" type="button" class="hidden inline-flex items-center justify-center px-2 py-1.5 bg-amber-50 hover:bg-amber-100 text-amber-700 border border-amber-200 rounded-lg text-xs font-semibold transition-colors cursor-pointer" title="登壇者メモ・式次第を再表示" aria-label="登壇者メモを再表示">
+                            <i class="fa-solid fa-clipboard-list"></i>
+                        </button>
+
+                        <button id="openQrModalBtn" type="button" class="inline-flex items-center gap-1 px-2 py-1.5 bg-indigo-50 hover:bg-indigo-100 text-indigo-700 border border-indigo-200 rounded-lg text-xs font-bold transition-colors cursor-pointer" title="聴講者用QRコード・ルームIDを表示">
                             <i class="fa-solid fa-qrcode text-indigo-600"></i>
                             <span><span id="viewerCountDisplay">0</span>台</span>
                         </button>
 
-                        <button id="openToolsModalBtn" type="button" class="inline-flex items-center gap-1 px-2.5 py-1.5 bg-slate-100 hover:bg-slate-200 text-slate-700 border border-slate-200 rounded-lg text-xs font-semibold transition-colors cursor-pointer" title="ログ保存・診断ログ・自動メール・AI分析・要点サマリー">
+                        <button id="openToolsModalBtn" type="button" class="inline-flex items-center gap-1 px-2 py-1.5 bg-slate-100 hover:bg-slate-200 text-slate-700 border border-slate-200 rounded-lg text-xs font-semibold transition-colors cursor-pointer" title="ログ保存・診断ログ・自動メール・AI分析・要点サマリー">
                             <i class="fa-solid fa-toolbox text-slate-600"></i>
                             <span class="hidden sm:inline">ツール</span>
                         </button>
 
-                        <button id="openSettingsModalBtn" type="button" class="inline-flex items-center gap-1 px-2.5 py-1.5 bg-slate-100 hover:bg-slate-200 text-slate-700 border border-slate-200 rounded-lg text-xs font-semibold transition-colors cursor-pointer" title="マイク・Gemini API・配信モード・規約設定">
+                        <button id="openSettingsModalBtn" type="button" class="inline-flex items-center gap-1 px-2 py-1.5 bg-slate-100 hover:bg-slate-200 text-slate-700 border border-slate-200 rounded-lg text-xs font-semibold transition-colors cursor-pointer" title="マイク・Gemini API・配信モード・規約設定">
                             <i class="fa-solid fa-gear text-slate-600"></i>
                             <span class="hidden sm:inline">設定</span>
                         </button>
@@ -308,7 +312,7 @@
             </div>
 
             <!-- ② 1行 本日の登壇者・固有名詞メモ ＆ 折りたたみ式「式次第テンプレート」 -->
-            <div class="bg-amber-50/80 px-3 py-2 rounded-xl border border-amber-200/80 shrink-0">
+            <div id="todayContextCard" class="bg-amber-50/80 px-3 py-2 rounded-xl border border-amber-200/80 shrink-0">
                 <div class="flex items-center gap-1.5">
                     <label for="todayContextInput" class="text-xs font-bold text-amber-900 flex items-center gap-1 shrink-0 cursor-pointer" title="本日の登壇者・固有名詞メモ">
                         <i class="fa-solid fa-clipboard-list text-amber-600"></i>
@@ -321,6 +325,9 @@
                     </button>
                     <button id="clearTodayContextBtn" type="button" class="text-[11px] text-slate-500 hover:text-red-500 px-1.5 py-1 rounded transition-colors flex items-center gap-0.5 cursor-pointer shrink-0" title="メモと式次第をクリア">
                         <i class="fa-solid fa-eraser text-[10px]"></i>
+                    </button>
+                    <button id="closeTodayContextBarBtn" type="button" class="text-xs text-amber-700/70 hover:text-amber-950 hover:bg-amber-200/70 w-6 h-6 rounded-md transition-colors flex items-center justify-center cursor-pointer shrink-0" title="登壇者メモ欄を閉じる（入力内容は保持されます）" aria-label="登壇者メモ欄を閉じる">
+                        <i class="fa-solid fa-xmark"></i>
                     </button>
                 </div>
 
@@ -353,15 +360,10 @@
                 </div>
             </div>
 
-            <!-- ③ ライブ入力音声 ＆ 極細マイク音量メーター・1行AI統計 -->
+            <!-- ③ 極細マイク音量メーター・1行AI統計 ＆ ライブ入力音声 -->
             <div class="bg-white rounded-xl px-3 py-2 shadow-xs border border-slate-200 shrink-0 space-y-1.5">
-                <div class="flex items-start gap-2">
-                    <span class="text-[10px] font-bold text-slate-400 uppercase tracking-wider shrink-0 mt-0.5">LIVE</span>
-                    <p id="interimText" class="text-sm text-indigo-900 font-medium italic min-h-[1.35rem] leading-snug flex-1 min-w-0 break-words" aria-live="polite">「▶ 音声認識スタート」を押して発話してください...</p>
-                </div>
-
-                <!-- 極細ステータスバー（左：マイク音量メーター / 右：1行AI補正統計） -->
-                <div class="flex flex-wrap items-center justify-between gap-2 pt-1.5 border-t border-slate-100">
+                <!-- 極細ステータスバー（上段・左：マイク音量メーター / 右：1行AI補正統計） -->
+                <div class="flex flex-wrap items-center justify-between gap-2 pb-1.5 border-b border-slate-100">
                     <div class="flex items-center gap-1.5 shrink-0" title="マイク入力レベル">
                         <i class="fa-solid fa-microphone text-[11px] text-emerald-600"></i>
                         <div class="w-24 sm:w-32 bg-slate-200 rounded-full h-1.5 overflow-hidden">
@@ -383,6 +385,12 @@
                             <span id="aiStatsRateLimitBadge" class="hidden px-1.5 py-0.2 bg-amber-500/20 text-amber-300 rounded font-bold shrink-0">保護ガード作動中</span>
                         </div>
                     </div>
+                </div>
+
+                <!-- ライブ入力音声（下段：直下の文字起こしログへ自然につながる配置） -->
+                <div class="flex items-start gap-2">
+                    <span class="text-[10px] font-bold text-slate-400 uppercase tracking-wider shrink-0 mt-0.5">LIVE</span>
+                    <p id="interimText" class="text-sm text-indigo-900 font-medium italic min-h-[1.35rem] leading-snug flex-1 min-w-0 break-words" aria-live="polite">「▶ 音声認識スタート」を押して発話してください...</p>
                 </div>
 
                 <!-- 手動配信エディターボックス（設定で手動確認配信を選んだ時のみ自動表示） -->
@@ -6935,6 +6943,21 @@ function isIncompletePhrase(text) {
                     testResultBox.classList.add('hidden');
                 });
             }
+
+            // 登壇者メモ枠の閉じる・再表示ボタン制御（閉じた間も入力内容・語彙連携は保持）
+            const todayContextCard = document.getElementById('todayContextCard');
+            const closeTodayContextBarBtn = document.getElementById('closeTodayContextBarBtn');
+            const showTodayContextBarBtn = document.getElementById('showTodayContextBarBtn');
+            if (todayContextCard && closeTodayContextBarBtn && showTodayContextBarBtn) {
+                closeTodayContextBarBtn.addEventListener('click', () => {
+                    todayContextCard.classList.add('hidden');
+                    showTodayContextBarBtn.classList.remove('hidden');
+                });
+                showTodayContextBarBtn.addEventListener('click', () => {
+                    todayContextCard.classList.remove('hidden');
+                    showTodayContextBarBtn.classList.add('hidden');
+                });
+            }
         }
 
         function setupPauseBroadcastButton() {
@@ -6947,9 +6970,9 @@ function isIncompletePhrase(text) {
 
                     broadcastPauseBadge.classList.remove('hidden');
 
-                    togglePauseBtn.className = 'inline-flex items-center justify-center px-3 py-2 bg-emerald-600 hover:bg-emerald-700 text-white font-semibold rounded-lg shadow-xs transition-all text-xs cursor-pointer';
+                    togglePauseBtn.className = 'inline-flex items-center justify-center px-2.5 py-2 bg-emerald-600 hover:bg-emerald-700 text-white font-semibold rounded-lg shadow-xs transition-all text-xs cursor-pointer';
 
-                    pauseIcon.className = 'fa-solid fa-play mr-1.5';
+                    pauseIcon.className = 'fa-solid fa-play mr-1';
 
                     pauseBtnText.textContent = '配信再開';
 
@@ -6957,9 +6980,9 @@ function isIncompletePhrase(text) {
 
                     broadcastPauseBadge.classList.add('hidden');
 
-                    togglePauseBtn.className = 'inline-flex items-center justify-center px-3 py-2 bg-amber-500 hover:bg-amber-600 text-white font-semibold rounded-lg shadow-xs transition-all text-xs cursor-pointer';
+                    togglePauseBtn.className = 'inline-flex items-center justify-center px-2.5 py-2 bg-amber-500 hover:bg-amber-600 text-white font-semibold rounded-lg shadow-xs transition-all text-xs cursor-pointer';
 
-                    pauseIcon.className = 'fa-solid fa-pause mr-1.5';
+                    pauseIcon.className = 'fa-solid fa-pause mr-1';
 
                     pauseBtnText.textContent = '一時停止';
 
@@ -16180,11 +16203,11 @@ ${fullText}`;
 
             if (active) {
 
-                speechStatus.className = 'inline-flex items-center px-2.5 py-1 rounded-full text-[11px] font-semibold bg-emerald-100 text-emerald-800';
+                speechStatus.className = 'inline-flex items-center px-2 py-1 rounded-full text-[11px] font-semibold bg-emerald-100 text-emerald-800';
 
-                speechStatus.innerHTML = '<span class="w-2 h-2 mr-1.5 rounded-full bg-emerald-500 animate-pulse"></span> 音声認識中';
+                speechStatus.innerHTML = '<span class="w-2 h-2 mr-1 rounded-full bg-emerald-500 animate-pulse"></span> 音声認識中';
 
-                toggleRecognitionBtn.className = 'inline-flex items-center justify-center px-3.5 py-2 bg-red-600 hover:bg-red-700 text-white font-semibold rounded-lg shadow-xs transition-all text-xs cursor-pointer';
+                toggleRecognitionBtn.className = 'inline-flex items-center justify-center px-2.5 py-2 bg-red-600 hover:bg-red-700 text-white font-semibold rounded-lg shadow-xs transition-all text-xs cursor-pointer';
 
                 playIcon.className = 'fa-solid fa-square mr-1.5';
 
@@ -16192,11 +16215,11 @@ ${fullText}`;
 
             } else {
 
-                speechStatus.className = 'inline-flex items-center px-2.5 py-1 rounded-full text-[11px] font-semibold bg-slate-100 text-slate-600';
+                speechStatus.className = 'inline-flex items-center px-2 py-1 rounded-full text-[11px] font-semibold bg-slate-100 text-slate-600';
 
-                speechStatus.innerHTML = '<span class="w-2 h-2 mr-1.5 rounded-full bg-slate-400"></span> 停止中';
+                speechStatus.innerHTML = '<span class="w-2 h-2 mr-1 rounded-full bg-slate-400"></span> 停止中';
 
-                toggleRecognitionBtn.className = 'inline-flex items-center justify-center px-3.5 py-2 bg-indigo-600 hover:bg-indigo-700 text-white font-semibold rounded-lg shadow-xs transition-all text-xs cursor-pointer';
+                toggleRecognitionBtn.className = 'inline-flex items-center justify-center px-2.5 py-2 bg-indigo-600 hover:bg-indigo-700 text-white font-semibold rounded-lg shadow-xs transition-all text-xs cursor-pointer';
 
                 playIcon.className = 'fa-solid fa-play mr-1.5';
 
