@@ -130,6 +130,55 @@
             -webkit-user-select: text;
         }
 
+        /* PCホストモード時：Zoom並列の半画面でもスクロールゼロで操作＋ログを一望できる1画面完結レイアウト */
+        html.host-mode-active,
+        body.host-mode-active {
+            height: 100% !important;
+            height: 100dvh !important;
+            max-height: 100dvh !important;
+            min-height: 0 !important;
+            margin: 0 !important;
+            padding: 0 !important;
+            display: flex !important;
+            flex-direction: column !important;
+            overflow: hidden !important;
+        }
+
+        body.host-mode-active header {
+            display: none !important;
+        }
+
+        body.host-mode-active main {
+            flex: 1 1 0% !important;
+            height: 100% !important;
+            max-height: 100% !important;
+            min-height: 0 !important;
+            max-width: 64rem !important;
+            width: 100% !important;
+            margin: 0 auto !important;
+            padding: 0.5rem 0.625rem !important;
+            display: flex !important;
+            flex-direction: column !important;
+            gap: 0.5rem !important;
+            overflow: hidden !important;
+            box-sizing: border-box !important;
+        }
+
+        body.host-mode-active #hostSection {
+            flex: 1 1 0% !important;
+            min-height: 0 !important;
+            height: 100% !important;
+            display: flex !important;
+            flex-direction: column !important;
+            gap: 0.5rem !important;
+            overflow: hidden !important;
+        }
+
+        /* 手動辞書編集は使用しないため、ログカード上の手動辞書登録ボタンをスッキリ非表示 */
+        body.host-mode-active .log-add-dict-btn {
+            display: none !important;
+        }
+
     </style>
 
 </head>
@@ -152,13 +201,7 @@
 
             <div class="flex items-center gap-2">
 
-                <!-- Privacy Policy & Terms Button -->
-                <button id="privacyPolicyBtn" type="button" class="text-xs px-2.5 py-1 rounded-full bg-indigo-800/80 hover:bg-indigo-700 text-indigo-200 hover:text-white border border-indigo-700 transition-colors flex items-center gap-1.5 shadow-sm shrink-0" title="プライバシーポリシー・免責事項">
-                    <i class="fa-solid fa-shield-halved text-[11px] text-indigo-300"></i>
-                    <span id="privacyPolicyBtnText" class="text-[11px] font-medium">規約・免責</span>
-                </button>
-
-                <!-- Mode Indicator Badge -->
+                <!-- Mode Indicator Badge (非表示ヘッダー内に保持して既存JS互換を維持) -->
                 <div id="modeBadge" class="text-xs px-3 py-1 rounded-full font-medium bg-indigo-800 text-indigo-100 border border-indigo-700">
 
                     初期化中...
@@ -195,271 +238,499 @@
 
 
 
-        <!-- ==================== HOST MODE (PC View) ==================== -->
+        <!-- ==================== HOST MODE (PC View: Zoom半画面最適化・1画面完結UI) ==================== -->
+        <div id="hostSection" class="hidden flex-col gap-2 flex-1 min-h-0 overflow-hidden">
 
-        <div id="hostSection" class="hidden flex-col gap-6">
+            <!-- ① 最上部1行コントロールバー（メイン操作＋接続テスト＋状態・モーダル起動） -->
+            <div class="bg-white rounded-xl px-3 py-2 shadow-xs border border-slate-200 shrink-0 space-y-2">
+                <div class="flex flex-wrap items-center justify-between gap-2">
+                    <!-- 左：メイン操作ボタン群 -->
+                    <div class="flex flex-wrap items-center gap-1.5">
+                        <button id="toggleRecognitionBtn" type="button" class="inline-flex items-center justify-center px-3.5 py-2 bg-indigo-600 hover:bg-indigo-700 text-white font-semibold rounded-lg shadow-xs transition-all text-xs cursor-pointer">
+                            <i class="fa-solid fa-play mr-1.5" id="playIcon"></i>
+                            <span id="recognizeBtnText">音声認識スタート</span>
+                        </button>
 
-            
+                        <button id="togglePauseBtn" type="button" class="inline-flex items-center justify-center px-3 py-2 bg-amber-500 hover:bg-amber-600 text-white font-semibold rounded-lg shadow-xs transition-all text-xs cursor-pointer">
+                            <i class="fa-solid fa-pause mr-1.5" id="pauseIcon"></i>
+                            <span id="pauseBtnText">一時停止</span>
+                        </button>
 
-            <!-- Top Dashboard Card -->
+                        <button id="clearTranscriptsBtn" type="button" class="inline-flex items-center justify-center px-2.5 py-2 bg-slate-100 hover:bg-slate-200 text-slate-700 font-medium rounded-lg transition-all text-xs cursor-pointer" title="表示中のログをクリア">
+                            <i class="fa-solid fa-trash-can mr-1"></i> クリア
+                        </button>
 
-            <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+                        <button id="hostQuickTestGeminiBtn" type="button" class="inline-flex items-center justify-center px-2.5 py-2 bg-purple-600 hover:bg-purple-700 text-white font-semibold rounded-lg shadow-xs transition-all text-xs cursor-pointer" title="開始前のGemini API接続テストを実行">
+                            <i class="fa-solid fa-bolt mr-1 text-amber-300"></i> 接続テスト
+                        </button>
+                    </div>
 
-                <!-- Controls & Audio Status -->
+                    <!-- 右：稼働ステータス＆3モーダル起動ボタン -->
+                    <div class="flex items-center gap-1.5 ml-auto shrink-0">
+                        <span id="broadcastPauseBadge" class="hidden px-2 py-0.5 rounded-full text-[11px] font-semibold bg-amber-100 text-amber-800 border border-amber-300 animate-pulse">
+                            <i class="fa-solid fa-pause mr-0.5"></i> ポーズ中
+                        </span>
 
-                <div class="lg:col-span-2 bg-white rounded-2xl p-6 shadow-sm border border-slate-200 flex flex-col justify-between">
+                        <span id="speechStatus" class="inline-flex items-center px-2.5 py-1 rounded-full text-[11px] font-semibold bg-slate-100 text-slate-600">
+                            <span class="w-2 h-2 mr-1.5 rounded-full bg-slate-400"></span> 停止中
+                        </span>
 
+                        <button id="openQrModalBtn" type="button" class="inline-flex items-center gap-1 px-2.5 py-1.5 bg-indigo-50 hover:bg-indigo-100 text-indigo-700 border border-indigo-200 rounded-lg text-xs font-bold transition-colors cursor-pointer" title="聴講者用QRコード・ルームIDを表示">
+                            <i class="fa-solid fa-qrcode text-indigo-600"></i>
+                            <span><span id="viewerCountDisplay">0</span>台</span>
+                        </button>
+
+                        <button id="openToolsModalBtn" type="button" class="inline-flex items-center gap-1 px-2.5 py-1.5 bg-slate-100 hover:bg-slate-200 text-slate-700 border border-slate-200 rounded-lg text-xs font-semibold transition-colors cursor-pointer" title="ログ保存・診断ログ・自動メール・AI分析・要点サマリー">
+                            <i class="fa-solid fa-toolbox text-slate-600"></i>
+                            <span class="hidden sm:inline">ツール</span>
+                        </button>
+
+                        <button id="openSettingsModalBtn" type="button" class="inline-flex items-center gap-1 px-2.5 py-1.5 bg-slate-100 hover:bg-slate-200 text-slate-700 border border-slate-200 rounded-lg text-xs font-semibold transition-colors cursor-pointer" title="マイク・Gemini API・配信モード・規約設定">
+                            <i class="fa-solid fa-gear text-slate-600"></i>
+                            <span class="hidden sm:inline">設定</span>
+                        </button>
+                    </div>
+                </div>
+
+                <!-- 接続テスト結果バナー（テスト実行時のみ展開・ワンクリックで閉じる可） -->
+                <div id="geminiTestResultBox" class="hidden p-2.5 bg-indigo-950/95 rounded-lg border border-purple-500/40 text-xs space-y-1 animate-fadeIn">
+                    <div class="flex justify-between items-center text-[11px] text-purple-200 font-bold gap-2">
+                        <span><i class="fa-solid fa-circle-check text-emerald-400 mr-1"></i> AIテスト結果:</span>
+                        <div class="flex items-center gap-2">
+                            <span id="geminiLatencyText" class="font-mono text-[10px] text-purple-300"></span>
+                            <button id="closeGeminiTestResultBtn" type="button" class="text-indigo-300 hover:text-white px-1 rounded transition-colors cursor-pointer" title="テスト結果を閉じる" aria-label="テスト結果を閉じる">
+                                <i class="fa-solid fa-xmark"></i>
+                            </button>
+                        </div>
+                    </div>
+                    <div id="geminiTestOutput" class="text-xs text-white font-medium pl-1"></div>
+                </div>
+            </div>
+
+            <!-- ② 1行 本日の登壇者・固有名詞メモ ＆ 折りたたみ式「式次第テンプレート」 -->
+            <div class="bg-amber-50/80 px-3 py-2 rounded-xl border border-amber-200/80 shrink-0">
+                <div class="flex items-center gap-1.5">
+                    <label for="todayContextInput" class="text-xs font-bold text-amber-900 flex items-center gap-1 shrink-0 cursor-pointer" title="本日の登壇者・固有名詞メモ">
+                        <i class="fa-solid fa-clipboard-list text-amber-600"></i>
+                        <span class="hidden sm:inline">登壇者メモ</span>
+                    </label>
+                    <input type="text" id="todayContextInput" placeholder="本日の登壇者・固有名詞（例: 木里兄弟 (きさと), 中塚ビショップ）" class="flex-1 min-w-0 px-2.5 py-1 text-xs bg-white border border-amber-300 rounded-lg text-slate-800 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-amber-500 shadow-2xs">
+                    <button id="toggleAgendaFormBtn" type="button" class="text-[11px] font-semibold text-amber-800 hover:text-amber-950 bg-amber-100/90 hover:bg-amber-200/80 px-2 py-1 rounded-md border border-amber-300/80 transition-colors flex items-center gap-1 cursor-pointer shrink-0" aria-expanded="false">
+                        <i class="fa-solid fa-list-check text-[10px]"></i>
+                        <span id="toggleAgendaFormBtnText">式次第フォーム</span>
+                    </button>
+                    <button id="clearTodayContextBtn" type="button" class="text-[11px] text-slate-500 hover:text-red-500 px-1.5 py-1 rounded transition-colors flex items-center gap-0.5 cursor-pointer shrink-0" title="メモと式次第をクリア">
+                        <i class="fa-solid fa-eraser text-[10px]"></i>
+                    </button>
+                </div>
+
+                <!-- 折りたたみ式・聖餐会式次第クイック入力パネル -->
+                <div id="todayAgendaPanel" class="hidden mt-2 pt-2 border-t border-amber-200/80 space-y-2 max-h-52 overflow-y-auto">
+                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-1.5">
+                        <div>
+                            <label for="agendaPresidingInput" class="block text-[10px] font-bold text-amber-900 mb-0.5">管理 (Presiding)</label>
+                            <input type="text" id="agendaPresidingInput" placeholder="例: 中塚ビショップ (なかつか)" class="w-full px-2 py-1 text-xs bg-white border border-amber-300/90 rounded-md text-slate-800 placeholder-slate-400 focus:outline-none focus:ring-1 focus:ring-amber-500">
+                        </div>
+                        <div>
+                            <label for="agendaConductingInput" class="block text-[10px] font-bold text-amber-900 mb-0.5">司会 (Conducting)</label>
+                            <input type="text" id="agendaConductingInput" placeholder="例: 田中兄弟 (たなか)" class="w-full px-2 py-1 text-xs bg-white border border-amber-300/90 rounded-md text-slate-800 placeholder-slate-400 focus:outline-none focus:ring-1 focus:ring-amber-500">
+                        </div>
+                    </div>
                     <div>
+                        <div class="text-[10px] font-bold text-amber-900 mb-0.5">本日の賛美歌番号（入力で曲名自動補完）</div>
+                        <div class="grid grid-cols-4 gap-1.5">
+                            <input type="number" id="agendaHymnOpening" min="1" max="200" placeholder="開会" class="w-full px-2 py-1 text-xs bg-white border border-amber-300/90 rounded-md text-slate-800 placeholder-slate-400 focus:outline-none focus:ring-1 focus:ring-amber-500">
+                            <input type="number" id="agendaHymnSacrament" min="1" max="200" placeholder="聖餐" class="w-full px-2 py-1 text-xs bg-white border border-amber-300/90 rounded-md text-slate-800 placeholder-slate-400 focus:outline-none focus:ring-1 focus:ring-amber-500">
+                            <input type="number" id="agendaHymnIntermediate" min="1" max="200" placeholder="中間" class="w-full px-2 py-1 text-xs bg-white border border-amber-300/90 rounded-md text-slate-800 placeholder-slate-400 focus:outline-none focus:ring-1 focus:ring-amber-500">
+                            <input type="number" id="agendaHymnClosing" min="1" max="200" placeholder="閉会" class="w-full px-2 py-1 text-xs bg-white border border-amber-300/90 rounded-md text-slate-800 placeholder-slate-400 focus:outline-none focus:ring-1 focus:ring-amber-500">
+                        </div>
+                        <div id="agendaHymnPreview" class="hidden mt-1 text-[10px] text-amber-900 bg-white/80 rounded px-2 py-1 border border-amber-200/70 leading-relaxed"></div>
+                    </div>
+                    <div>
+                        <label for="agendaSpeakersInput" class="block text-[10px] font-bold text-amber-900 mb-0.5">祈り・話者（氏名とふりがな・カンマ区切り）</label>
+                        <input type="text" id="agendaSpeakersInput" placeholder="例: 木里兄弟 (きさと), 松本姉妹 (まつもと)" class="w-full px-2 py-1 text-xs bg-white border border-amber-300/90 rounded-md text-slate-800 placeholder-slate-400 focus:outline-none focus:ring-1 focus:ring-amber-500">
+                    </div>
+                </div>
+            </div>
 
-                        <div class="flex justify-between items-start mb-4">
+            <!-- ③ ライブ入力音声 ＆ 極細マイク音量メーター・1行AI統計 -->
+            <div class="bg-white rounded-xl px-3 py-2 shadow-xs border border-slate-200 shrink-0 space-y-1.5">
+                <div class="flex items-start gap-2">
+                    <span class="text-[10px] font-bold text-slate-400 uppercase tracking-wider shrink-0 mt-0.5">LIVE</span>
+                    <p id="interimText" class="text-sm text-indigo-900 font-medium italic min-h-[1.35rem] leading-snug flex-1 min-w-0 break-words" aria-live="polite">「▶ 音声認識スタート」を押して発話してください...</p>
+                </div>
 
-                            <div>
+                <!-- 極細ステータスバー（左：マイク音量メーター / 右：1行AI補正統計） -->
+                <div class="flex flex-wrap items-center justify-between gap-2 pt-1.5 border-t border-slate-100">
+                    <div class="flex items-center gap-1.5 shrink-0" title="マイク入力レベル">
+                        <i class="fa-solid fa-microphone text-[11px] text-emerald-600"></i>
+                        <div class="w-24 sm:w-32 bg-slate-200 rounded-full h-1.5 overflow-hidden">
+                            <div id="audioLevelBar" class="bg-emerald-500 h-full w-0 transition-all duration-75"></div>
+                        </div>
+                    </div>
 
-                                <h2 class="text-lg font-bold text-slate-900 mb-1">ホストコントロール（PC側）</h2>
+                    <!-- コンパクト1行版 AI補正統計ダッシュボード -->
+                    <div id="aiStatsPanel" class="hidden flex-1 min-w-0 flex flex-wrap items-center justify-end gap-x-2.5 gap-y-1 bg-slate-800 text-white px-2.5 py-1 rounded-lg text-[11px]">
+                        <span id="aiStatsSectionBadge" class="text-[10px] px-1.5 py-0.5 rounded-full font-bold bg-slate-600 text-slate-200">🎤 一般</span>
+                        <span class="text-slate-300">文数 <strong class="text-xs font-bold text-white" id="statTotalCaptions">0</strong></span>
+                        <span class="text-slate-300">AI <strong class="text-xs font-bold text-purple-300" id="statAiRate">0%</strong></span>
+                        <span class="text-slate-300">応答 <strong class="text-xs font-bold text-emerald-300" id="statAvgLatency">—</strong></span>
+                        <span class="text-slate-300">Err <strong class="text-xs font-bold text-amber-300" id="statErrorRate">0%</strong></span>
+                        <span id="aiStatsSessionTime" class="text-[10px] text-slate-400 font-mono"></span>
+                        <!-- エラー・レート制限・他言語仕込み通知フッター -->
+                        <div id="aiStatsStatusFooter" class="hidden w-full text-[10px] pt-1 border-t border-slate-700/60 flex items-center justify-between text-slate-300 gap-2">
+                            <span id="aiStatsStatusText" class="truncate"></span>
+                            <span id="aiStatsRateLimitBadge" class="hidden px-1.5 py-0.2 bg-amber-500/20 text-amber-300 rounded font-bold shrink-0">保護ガード作動中</span>
+                        </div>
+                    </div>
+                </div>
 
-                                <p class="text-sm text-slate-500">USBキャプチャ・ミキサー入力・またはPC再生音（YouTube等）を選択して開始してください。</p>
+                <!-- 手動配信エディターボックス（設定で手動確認配信を選んだ時のみ自動表示） -->
+                <div id="manualBroadcastArea" class="hidden mt-1 p-3 bg-indigo-50/70 rounded-xl border border-indigo-200 space-y-2">
+                    <div class="flex items-center justify-between flex-wrap gap-1">
+                        <div class="flex items-center space-x-2">
+                            <span class="text-xs font-bold text-indigo-950 flex items-center">
+                                <i class="fa-solid fa-pen-nib mr-1.5 text-indigo-600"></i>手動配信キュー（確認・編集後に送信）
+                            </span>
+                            <span id="manualQueueCountBadge" class="hidden px-2 py-0.5 bg-amber-100 text-amber-800 rounded-full font-bold text-[10px] border border-amber-300">待機中: 0件</span>
+                        </div>
+                        <span class="text-[10px] text-indigo-600 font-medium hidden sm:inline">
+                            <kbd class="px-1 py-0.5 bg-white border border-indigo-300 rounded font-mono text-[10px]">Ctrl+Enter</kbd> 送信 / <kbd class="px-1 py-0.5 bg-white border border-indigo-300 rounded font-mono text-[10px]">Ctrl+↓</kbd> 連結
+                        </span>
+                    </div>
+                    <textarea id="manualCaptionInput" rows="2" class="w-full p-2 bg-white border border-indigo-300 rounded-lg text-xs font-medium text-slate-900 placeholder-slate-400 focus:ring-2 focus:ring-indigo-500 focus:outline-none shadow-2xs resize-y" placeholder="音声認識されたテキストがここに入ります。編集して「聴講者へ配信」を押してください..."></textarea>
 
+                    <!-- 次の待機文プレビューボックス -->
+                    <div id="manualNextPreviewBox" class="hidden p-2 bg-indigo-100/75 border border-indigo-200/90 rounded-lg text-xs text-indigo-950 flex items-center justify-between gap-2 animate-fadeIn">
+                        <div class="flex items-center space-x-2 min-w-0 flex-1">
+                            <span class="px-1.5 py-0.5 bg-indigo-600 text-white rounded-md font-bold text-[10px] shrink-0 tracking-wide flex items-center">
+                                <i class="fa-solid fa-angles-down mr-1"></i>次の一文
+                            </span>
+                            <span id="manualNextPreviewText" class="font-medium text-slate-800 text-xs truncate select-none"></span>
+                        </div>
+                        <button id="quickJoinNextBtn" type="button" class="text-[11px] text-indigo-700 hover:text-indigo-900 font-bold hover:underline shrink-0 flex items-center px-1.5 py-0.5 rounded bg-white border border-indigo-200" title="この文を現在のエディター末尾に連結します">
+                            <i class="fa-solid fa-plus mr-1 text-indigo-600"></i>連結
+                        </button>
+                    </div>
+
+                    <!-- 待機キュー一覧 -->
+                    <div id="manualQueueListBox" class="hidden space-y-1">
+                        <div class="flex items-center justify-between text-[10px] font-semibold text-indigo-900 px-1">
+                            <span class="flex items-center"><i class="fa-solid fa-list-ol mr-1 text-indigo-500"></i>待機中キュー一覧</span>
+                            <span class="text-slate-400">クリックで読み込み</span>
+                        </div>
+                        <div id="manualQueueListItems" class="space-y-1 max-h-24 overflow-y-auto pr-1"></div>
+                    </div>
+
+                    <div class="flex items-center justify-end gap-1.5 flex-wrap">
+                        <button id="loadNextManualBtn" type="button" class="px-2.5 py-1 bg-indigo-100 hover:bg-indigo-200 text-indigo-800 text-xs font-semibold rounded-lg border border-indigo-300 transition-all flex items-center" title="待機中の次の1文を連結（Ctrl + ↓）">
+                            <i class="fa-solid fa-plus mr-1 text-indigo-600"></i>次の文を連結
+                        </button>
+                        <button id="discardManualBtn" type="button" class="px-2.5 py-1 bg-white hover:bg-slate-100 text-slate-600 text-xs font-semibold rounded-lg border border-slate-300 transition-all flex items-center">
+                            <i class="fa-solid fa-xmark mr-1 text-red-500"></i>破棄
+                        </button>
+                        <button id="sendManualBtn" type="button" class="px-3.5 py-1 bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold rounded-lg shadow-xs transition-all flex items-center">
+                            <i class="fa-solid fa-paper-plane mr-1"></i>聴講者へ配信
+                        </button>
+                    </div>
+                </div>
+            </div>
+
+            <!-- ④ メイン文字起こしログ本体（残り全高を占有・ここだけ内部スクロール） -->
+            <div class="flex-1 min-h-0 bg-white rounded-xl p-3 shadow-xs border border-slate-200 flex flex-col overflow-hidden">
+                <div class="flex items-center justify-between gap-2 mb-2 shrink-0">
+                    <h3 class="text-xs font-bold text-slate-700 flex items-center gap-1.5">
+                        <i class="fa-solid fa-list-check text-indigo-600"></i>
+                        <span>日本語文字起こしログ（補正後）</span>
+                    </h3>
+                    <div class="flex items-center gap-2">
+                        <span id="autoEmailStatusBadge" class="hidden inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-semibold bg-slate-100 text-slate-700 border border-slate-200"></span>
+                        <span class="text-[11px] text-slate-400">配信中のログ</span>
+                    </div>
+                </div>
+
+                <div id="hostTranscriptLog" class="flex-1 min-h-0 overflow-y-auto caption-scroll bg-slate-50 rounded-lg p-3 space-y-2.5 border border-slate-200" aria-live="polite" aria-atomic="false">
+                    <p class="text-xs text-slate-400 text-center italic my-auto">ここに発話された内容が正しい単語に置換されて記録されます...</p>
+                </div>
+            </div>
+
+            <!-- ==================== ホスト専用モーダル①：聴講者用 QRコード & ルームID ==================== -->
+            <div id="hostQrModal" class="hidden fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/60 backdrop-blur-xs" role="dialog" aria-modal="true" aria-labelledby="hostQrModalTitle">
+                <div class="bg-white rounded-2xl shadow-2xl border border-slate-200 max-w-sm w-full overflow-hidden animate-fadeIn">
+                    <div class="px-4 py-3 border-b border-slate-100 flex items-center justify-between bg-slate-50">
+                        <h3 id="hostQrModalTitle" class="text-sm font-bold text-slate-800 flex items-center gap-1.5">
+                            <i class="fa-solid fa-qrcode text-indigo-600"></i> 聴講者用 QRコード
+                        </h3>
+                        <button id="closeHostQrModalBtn" type="button" class="w-7 h-7 rounded-full flex items-center justify-center text-slate-400 hover:text-slate-600 hover:bg-slate-200/70 transition-colors cursor-pointer" aria-label="閉じる">
+                            <i class="fa-solid fa-xmark text-sm"></i>
+                        </button>
+                    </div>
+                    <div class="p-5 flex flex-col items-center text-center">
+                        <p class="text-xs text-slate-500 mb-3">スマホでかざすだけで字幕を表示できます</p>
+                        <div id="qrcode" class="p-2 bg-white rounded-xl shadow-inner border border-slate-100 flex items-center justify-center min-h-[140px] min-w-[140px]"></div>
+                        <div class="mt-4 w-full">
+                            <div class="flex items-center justify-between mb-1">
+                                <p class="text-xs text-slate-400">固定ルームID:</p>
+                                <button id="editRoomIdBtn" type="button" class="text-[11px] text-indigo-600 hover:text-indigo-800 font-semibold flex items-center gap-1 transition-colors px-1.5 py-0.5 rounded hover:bg-indigo-50 border border-indigo-200 cursor-pointer" title="ルームIDを変更して固定">
+                                    <i class="fa-solid fa-pen-to-square"></i>
+                                    <span>変更</span>
+                                </button>
                             </div>
-
-                            <div class="flex items-center space-x-2">
-
-                                <span id="broadcastPauseBadge" class="hidden px-2.5 py-0.5 rounded-full text-xs font-semibold bg-amber-100 text-amber-800 border border-amber-300 animate-pulse">
-
-                                    <i class="fa-solid fa-pause mr-1"></i> 配信ポーズ中
-
-                                </span>
-
-                                <span id="speechStatus" class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-semibold bg-slate-100 text-slate-600">
-
-                                    <span class="w-2 h-2 mr-1.5 rounded-full bg-slate-400"></span> 停止中
-
-                                </span>
-
+                            <code id="roomIdDisplay" class="bg-slate-100 text-slate-800 px-3 py-1.5 rounded text-xs font-mono select-all font-bold block truncate">接続待機中...</code>
+                            <div id="hostSignalingStatus" class="mt-1.5 text-[11px] flex items-center justify-center gap-1.5 text-amber-600 font-medium animate-pulse">
+                                <span class="w-2 h-2 rounded-full bg-amber-500"></span>
+                                <span>シグナリング接続中...</span>
                             </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
 
+            <!-- ==================== ホスト専用モーダル②：ツール（ログ保存・診断・自動メール・AI分析・要約） ==================== -->
+            <div id="hostToolsModal" class="hidden fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/60 backdrop-blur-xs" role="dialog" aria-modal="true" aria-labelledby="hostToolsModalTitle">
+                <div class="bg-white rounded-2xl shadow-2xl border border-slate-200 max-w-2xl w-full max-h-[88vh] flex flex-col overflow-hidden animate-fadeIn">
+                    <div class="px-4 py-3 border-b border-slate-100 flex items-center justify-between bg-slate-50 shrink-0">
+                        <h3 id="hostToolsModalTitle" class="text-sm font-bold text-slate-800 flex items-center gap-1.5">
+                            <i class="fa-solid fa-toolbox text-indigo-600"></i> ツール（ログ・自動メール・AI分析・要約）
+                        </h3>
+                        <button id="closeHostToolsModalBtn" type="button" class="w-7 h-7 rounded-full flex items-center justify-center text-slate-400 hover:text-slate-600 hover:bg-slate-200/70 transition-colors cursor-pointer" aria-label="閉じる">
+                            <i class="fa-solid fa-xmark text-sm"></i>
+                        </button>
+                    </div>
+                    <div class="p-4 overflow-y-auto space-y-3">
+                        <!-- アクションボタン群 -->
+                        <div class="flex flex-wrap items-center gap-2">
+                            <button id="downloadTranscriptBtn" type="button" class="inline-flex items-center px-3 py-1.5 bg-emerald-50 hover:bg-emerald-100 text-emerald-700 font-semibold text-xs rounded-lg transition-colors border border-emerald-200 cursor-pointer" title="文字起こしログを保存">
+                                <i class="fa-solid fa-download mr-1.5"></i> ログ保存
+                            </button>
+                            <button id="downloadDiagnosticBtn" type="button" class="inline-flex items-center px-3 py-1.5 bg-sky-50 hover:bg-sky-100 text-sky-700 font-semibold text-xs rounded-lg transition-colors border border-sky-200 cursor-pointer" title="API応答時間・エラー等の稼働テレメトリ診断ログを保存">
+                                <i class="fa-solid fa-chart-line mr-1.5"></i> 診断ログ
+                            </button>
+                            <button id="toggleAutoEmailPanelBtn" type="button" class="inline-flex items-center px-3 py-1.5 bg-rose-50 hover:bg-rose-100 text-rose-700 font-semibold text-xs rounded-lg transition-colors border border-rose-200 cursor-pointer" title="音声認識ストップ時に字幕ログ・診断ログを自動メール送信（GAS + Gmail）">
+                                <i class="fa-solid fa-envelope mr-1.5"></i> 自動メール
+                            </button>
+                            <button id="analyzeDictBtn" type="button" class="inline-flex items-center px-3 py-1.5 bg-purple-50 hover:bg-purple-100 text-purple-700 font-semibold text-xs rounded-lg transition-colors border border-purple-200 cursor-pointer" title="手動修正ログからAIが辞書候補を提案">
+                                <i class="fa-solid fa-wand-magic-sparkles mr-1.5"></i> 辞書候補AI分析
+                            </button>
+                            <button id="generateSummaryBtn" type="button" class="inline-flex items-center px-3 py-1.5 bg-amber-50 hover:bg-amber-100 text-amber-700 font-semibold text-xs rounded-lg transition-colors border border-amber-200 cursor-pointer" title="本日の説教・証の要点・聖句・実践アクションを話者別にAIが要約">
+                                <i class="fa-solid fa-file-lines mr-1.5 text-amber-600"></i> 要点サマリー作成
+                            </button>
                         </div>
 
-
-
-                        <!-- Audio Device Selector & Level Meter -->
-
-                        <div class="bg-indigo-50/60 p-3.5 rounded-xl border border-indigo-100 mb-4 space-y-2">
-
-                            <div class="flex justify-between items-center">
-
-                                <label for="audioDeviceSelect" class="text-xs font-bold text-indigo-900 flex items-center">
-
-                                    <i class="fa-solid fa-plug-circle-bolt mr-1.5 text-indigo-600"></i> 音声入力ソース（マイク / USB / PC内音声）
-
+                        <!-- 音声認識ストップ時 自動メール送信設定パネル -->
+                        <div id="autoEmailSettingsPanel" class="hidden p-3.5 bg-rose-50/70 border border-rose-200 rounded-xl space-y-2.5 text-xs">
+                            <div class="flex items-center justify-between">
+                                <div class="flex items-center gap-2 font-bold text-rose-900">
+                                    <i class="fa-solid fa-paper-plane text-rose-600"></i>
+                                    <span>終了時の自動メール送信（GAS + Gmail・無料）</span>
+                                </div>
+                                <button id="closeAutoEmailPanelBtn" type="button" class="text-slate-400 hover:text-slate-600 px-1.5 py-0.5 rounded cursor-pointer" title="パネルを閉じる">
+                                    <i class="fa-solid fa-xmark"></i>
+                                </button>
+                            </div>
+                            <p class="text-[11px] text-slate-600 leading-relaxed">
+                                「⏹ 音声認識ストップ」を押すと、最終AI翻訳の完了を待ってから <strong>字幕ログ・診断ログ（.txt 2件添付）</strong> を確認操作なしで自動送信します。URLと合言葉はこのPCのブラウザ（localStorage）のみに保存され、外部には公開されません。
+                            </p>
+                            <div class="grid grid-cols-1 md:grid-cols-12 gap-2 items-center">
+                                <label class="md:col-span-5 inline-flex items-center gap-2 font-semibold text-slate-800 cursor-pointer select-none bg-white px-2.5 py-1.5 rounded-lg border border-rose-200">
+                                    <input id="autoEmailEnabledCheckbox" type="checkbox" class="rounded border-slate-300 text-rose-600 focus:ring-rose-500">
+                                    <span>音声認識ストップ時に自動送信する</span>
                                 </label>
-
-                                <button id="togglePcAudioGuideBtn" type="button" class="text-xs text-indigo-600 hover:text-indigo-800 font-semibold underline flex items-center">
-
-                                    <i class="fa-solid fa-circle-question mr-1"></i> YouTubeなどのPC音声を拾うには？
-
-                                </button>
-
-                            </div>
-
-                            
-
-                            <div class="flex gap-2">
-
-                                <select id="audioDeviceSelect" class="flex-1 px-3 py-2 border border-slate-300 rounded-lg text-xs bg-white focus:ring-2 focus:ring-indigo-500 focus:outline-none text-slate-800 font-medium">
-
-                                    <option value="">デバイスを読み込み中...</option>
-
-                                </select>
-
-                                <button id="refreshAudioDevicesBtn" type="button" class="px-3 py-2 bg-indigo-100 hover:bg-indigo-200 text-indigo-800 font-semibold text-xs rounded-lg transition-colors flex items-center shrink-0" title="デバイス一覧を更新">
-
-                                    <i class="fa-solid fa-rotate-right mr-1"></i> 更新
-
-                                </button>
-
-                            </div>
-
-
-
-                            <!-- Audio Level Meter -->
-
-                            <div class="flex items-center space-x-2 pt-1">
-
-                                <span class="text-[11px] text-slate-500 font-medium shrink-0">入力レベル:</span>
-
-                                <div class="flex-1 bg-slate-200 rounded-full h-2.5 overflow-hidden">
-
-                                    <div id="audioLevelBar" class="bg-emerald-500 h-full w-0 transition-all duration-75"></div>
-
-                                </div>
-
-                            </div>
-
-                        </div>
-
-
-
-                        <!-- PC Audio Setup Guide Box (Collapsible) -->
-
-                        <div id="pcAudioGuideBox" class="hidden mb-4 p-3.5 bg-amber-50 rounded-xl border border-amber-200 text-xs text-amber-900 space-y-2">
-
-                            <div class="font-bold text-amber-950 flex items-center">
-
-                                <i class="fa-solid fa-circle-info mr-1.5 text-amber-600"></i> YouTubeなどPCで再生される音声を翻訳する設定手順
-
-                            </div>
-
-                            <ol class="list-decimal list-inside space-y-1 text-amber-900 leading-relaxed pl-1">
-
-                                <li>Windowsの画面右下にある<strong>スピーカーアイコンを右クリック</strong> ➔ <strong>「サウンドの設定」</strong>を開きます。</li>
-
-                                <li>サウンドの設定画面で<strong>「録音」</strong>タブを開き、空欄部分を右クリックして<strong>「無効なデバイスの表示」にチェック</strong>を入れます。</li>
-
-                                <li><strong>「ステレオ ミキサー」</strong>（Stereo Mix）が表示されたら右クリックして<strong>「有効」</strong>にします。</li>
-
-                                <li>このアプリの「音声入力ソース」ドロップダウンで<strong>「ステレオミキサー」</strong>を選択します。</li>
-
-                                <li class="text-amber-800 italic">（※ステレオミキサーが無い場合は、無料の「VB-Audio Virtual Cable」をインストールして選択してください）</li>
-
-                            </ol>
-
-                        </div>
-
-
-
-                        <!-- AI Contextual Correction Card (Gemini) -->
-
-                        <div class="bg-gradient-to-br from-indigo-900/90 to-purple-900/90 text-white p-4 rounded-2xl shadow-sm border border-indigo-700/60 mb-4 space-y-3">
-
-                            <div class="flex items-center justify-between flex-wrap gap-2">
-
-                                <div class="flex items-center space-x-2">
-
-                                    <span class="p-1.5 bg-purple-500/30 rounded-lg text-purple-300 border border-purple-400/30">
-
-                                        <i class="fa-solid fa-wand-magic-sparkles text-sm"></i>
-
+                                <label class="md:col-span-4 inline-flex items-center justify-between gap-2 bg-white px-2.5 py-1.5 rounded-lg border border-rose-200">
+                                    <span class="text-slate-600 whitespace-nowrap">最小件数ガード:</span>
+                                    <span class="inline-flex items-center gap-1">
+                                        <input id="autoEmailMinCountInput" type="number" min="1" max="50" value="3" class="w-12 px-1.5 py-0.5 text-center border border-slate-300 rounded text-xs font-mono">
+                                        <span class="text-slate-500">件以上</span>
                                     </span>
-
-                                    <div>
-
-                                        <h4 class="text-xs font-bold text-white flex items-center gap-1.5">
-
-                                            AI 文脈自動補正 (Gemini連携)
-
-                                            <span id="geminiStatusBadge" class="text-[10px] px-2 py-0.5 rounded-full font-bold bg-slate-700 text-slate-300">未設定</span>
-
-                                        </h4>
-
-                                        <p class="text-[11px] text-indigo-200">「ステーキ」と「ステーク」等の同音異義語を文脈からAIが自動判別</p>
-
-                                    </div>
-
+                                </label>
+                                <button id="copyGasScriptBtn" type="button" class="md:col-span-3 inline-flex items-center justify-center px-2.5 py-1.5 bg-white hover:bg-slate-50 text-slate-700 font-semibold rounded-lg border border-slate-300 transition-colors cursor-pointer">
+                                    <i class="fa-solid fa-copy mr-1 text-slate-500"></i> GASコードをコピー
+                                </button>
+                            </div>
+                            <div class="grid grid-cols-1 md:grid-cols-12 gap-2">
+                                <div class="md:col-span-8">
+                                    <label for="autoEmailGasUrlInput" class="block text-[10px] font-bold text-slate-600 mb-0.5">GAS ウェブアプリ URL（https://script.google.com/macros/s/.../exec）</label>
+                                    <input id="autoEmailGasUrlInput" type="url" placeholder="https://script.google.com/macros/s/.../exec" class="w-full px-2.5 py-1.5 bg-white border border-slate-300 rounded-lg text-xs font-mono focus:ring-2 focus:ring-rose-400 focus:border-rose-400">
                                 </div>
+                                <div class="md:col-span-4">
+                                    <label for="autoEmailTokenInput" class="block text-[10px] font-bold text-slate-600 mb-0.5">合言葉（SECRET_TOKEN）</label>
+                                    <input id="autoEmailTokenInput" type="password" placeholder="GASと同じ合言葉" class="w-full px-2.5 py-1.5 bg-white border border-slate-300 rounded-lg text-xs font-mono focus:ring-2 focus:ring-rose-400 focus:border-rose-400">
+                                </div>
+                            </div>
+                            <div class="flex flex-wrap items-center gap-2 pt-0.5">
+                                <button id="saveAutoEmailSettingsBtn" type="button" class="inline-flex items-center px-3 py-1 bg-rose-600 hover:bg-rose-700 text-white font-semibold rounded-lg transition-colors cursor-pointer">
+                                    <i class="fa-solid fa-floppy-disk mr-1"></i> 設定を保存
+                                </button>
+                                <button id="testAutoEmailBtn" type="button" class="inline-flex items-center px-2.5 py-1 bg-white hover:bg-amber-50 text-amber-700 font-semibold rounded-lg border border-amber-300 transition-colors cursor-pointer">
+                                    <i class="fa-solid fa-flask mr-1"></i> テスト送信
+                                </button>
+                                <button id="sendLogsNowEmailBtn" type="button" class="inline-flex items-center px-2.5 py-1 bg-white hover:bg-emerald-50 text-emerald-700 font-semibold rounded-lg border border-emerald-300 transition-colors cursor-pointer">
+                                    <i class="fa-solid fa-envelope-circle-check mr-1"></i> 今すぐ手動送信
+                                </button>
+                                <span id="autoEmailPanelFeedback" class="text-[11px] text-slate-600"></span>
+                            </div>
+                        </div>
 
+                        <!-- 辞書候補AI分析 結果パネル -->
+                        <div id="dictAnalysisPanel" class="hidden p-3 bg-purple-50 border border-purple-200 rounded-xl space-y-2 max-h-64 overflow-y-auto">
+                            <div class="flex items-center justify-between">
+                                <h4 class="text-xs font-bold text-purple-900 flex items-center gap-1.5">
+                                    <i class="fa-solid fa-wand-magic-sparkles text-purple-600"></i>
+                                    AI辞書候補分析結果
+                                </h4>
+                                <div class="flex gap-1.5">
+                                    <button id="dictAnalysisAddAllBtn" type="button" class="px-2 py-0.5 bg-purple-600 hover:bg-purple-500 text-white font-semibold text-[10px] rounded-md transition-colors cursor-pointer">
+                                        <i class="fa-solid fa-check-double mr-0.5"></i> 全て辞書に追加
+                                    </button>
+                                    <button id="dictAnalysisCloseBtn" type="button" class="px-2 py-0.5 bg-slate-200 hover:bg-slate-300 text-slate-600 font-semibold text-[10px] rounded-md transition-colors cursor-pointer">
+                                        閉じる
+                                    </button>
+                                </div>
+                            </div>
+                            <div id="dictAnalysisResults" class="space-y-1.5"></div>
+                        </div>
+
+                        <!-- 集会要点サマリー AI作成結果パネル -->
+                        <div id="summaryPanel" class="hidden p-3.5 bg-amber-50/90 border border-amber-200 rounded-xl space-y-2.5 max-h-96 overflow-y-auto">
+                            <div class="flex items-center justify-between border-b border-amber-200/60 pb-2">
+                                <h4 class="text-xs font-bold text-amber-900 flex items-center gap-1.5">
+                                    <i class="fa-solid fa-file-lines text-amber-600"></i>
+                                    本日の集会要点サマリー（話者別）
+                                </h4>
+                                <div class="flex items-center gap-1.5">
+                                    <button id="copySummaryBtn" type="button" class="px-2.5 py-1 bg-white hover:bg-amber-100 text-amber-800 border border-amber-300 font-semibold text-[11px] rounded-md transition-colors flex items-center gap-1 shadow-xs cursor-pointer" title="クリップボードにコピー">
+                                        <i class="fa-regular fa-copy"></i> <span>コピー</span>
+                                    </button>
+                                    <button id="saveSummaryBtn" type="button" class="px-2.5 py-1 bg-amber-600 hover:bg-amber-500 text-white font-semibold text-[11px] rounded-md transition-colors flex items-center gap-1 shadow-xs cursor-pointer" title="テキストファイルとして保存">
+                                        <i class="fa-solid fa-floppy-disk"></i> <span>保存</span>
+                                    </button>
+                                    <button id="closeSummaryBtn" type="button" class="px-2 py-1 text-amber-700 hover:text-amber-900 hover:bg-amber-100 font-bold text-xs rounded-md transition-colors cursor-pointer" title="閉じる">
+                                        <i class="fa-solid fa-xmark"></i>
+                                    </button>
+                                </div>
+                            </div>
+                            <div id="summaryLoading" class="hidden py-4 text-center text-xs text-amber-700">
+                                <i class="fa-solid fa-spinner fa-spin mr-1.5 text-amber-600"></i> AIが本日の文字起こしログから話者ごとに要点を抽出・整理しています...
+                            </div>
+                            <div id="summaryContent" class="text-xs text-slate-800 leading-relaxed select-text font-sans whitespace-pre-wrap bg-white/80 p-3 rounded-lg border border-amber-200/50"></div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- ==================== ホスト専用モーダル③：設定（マイク・Gemini・配信モード・規約） ==================== -->
+            <div id="hostSettingsModal" class="hidden fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/60 backdrop-blur-xs" role="dialog" aria-modal="true" aria-labelledby="hostSettingsModalTitle">
+                <div class="bg-white rounded-2xl shadow-2xl border border-slate-200 max-w-xl w-full max-h-[88vh] flex flex-col overflow-hidden animate-fadeIn">
+                    <div class="px-4 py-3 border-b border-slate-100 flex items-center justify-between bg-slate-50 shrink-0">
+                        <h3 id="hostSettingsModalTitle" class="text-sm font-bold text-slate-800 flex items-center gap-1.5">
+                            <i class="fa-solid fa-gear text-indigo-600"></i> ホスト設定
+                        </h3>
+                        <button id="closeHostSettingsModalBtn" type="button" class="w-7 h-7 rounded-full flex items-center justify-center text-slate-400 hover:text-slate-600 hover:bg-slate-200/70 transition-colors cursor-pointer" aria-label="閉じる">
+                            <i class="fa-solid fa-xmark text-sm"></i>
+                        </button>
+                    </div>
+                    <div class="p-4 overflow-y-auto space-y-4">
+                        <!-- 音声入力ソース -->
+                        <div class="bg-indigo-50/60 p-3.5 rounded-xl border border-indigo-100 space-y-2">
+                            <div class="flex justify-between items-center gap-2 flex-wrap">
+                                <label for="audioDeviceSelect" class="text-xs font-bold text-indigo-900 flex items-center">
+                                    <i class="fa-solid fa-plug-circle-bolt mr-1.5 text-indigo-600"></i> 音声入力ソース（マイク / USB / PC内音声）
+                                </label>
+                                <button id="togglePcAudioGuideBtn" type="button" class="text-xs text-indigo-600 hover:text-indigo-800 font-semibold underline flex items-center cursor-pointer">
+                                    <i class="fa-solid fa-circle-question mr-1"></i> PC音声を拾うには？
+                                </button>
+                            </div>
+                            <div class="flex gap-2">
+                                <select id="audioDeviceSelect" class="flex-1 px-3 py-2 border border-slate-300 rounded-lg text-xs bg-white focus:ring-2 focus:ring-indigo-500 focus:outline-none text-slate-800 font-medium">
+                                    <option value="">デバイスを読み込み中...</option>
+                                </select>
+                                <button id="refreshAudioDevicesBtn" type="button" class="px-3 py-2 bg-indigo-100 hover:bg-indigo-200 text-indigo-800 font-semibold text-xs rounded-lg transition-colors flex items-center shrink-0 cursor-pointer" title="デバイス一覧を更新">
+                                    <i class="fa-solid fa-rotate-right mr-1"></i> 更新
+                                </button>
+                            </div>
+                            <!-- PC Audio Setup Guide Box -->
+                            <div id="pcAudioGuideBox" class="hidden p-3 bg-amber-50 rounded-xl border border-amber-200 text-xs text-amber-900 space-y-1.5">
+                                <div class="font-bold text-amber-950 flex items-center">
+                                    <i class="fa-solid fa-circle-info mr-1.5 text-amber-600"></i> YouTubeなどPCで再生される音声を翻訳する設定手順
+                                </div>
+                                <ol class="list-decimal list-inside space-y-1 text-amber-900 leading-relaxed pl-1">
+                                    <li>Windowsの画面右下にある<strong>スピーカーアイコンを右クリック</strong> ➔ <strong>「サウンドの設定」</strong>を開きます。</li>
+                                    <li>サウンドの設定画面で<strong>「録音」</strong>タブを開き、空欄部分を右クリックして<strong>「無効なデバイスの表示」にチェック</strong>を入れます。</li>
+                                    <li><strong>「ステレオ ミキサー」</strong>（Stereo Mix）が表示されたら右クリックして<strong>「有効」</strong>にします。</li>
+                                    <li>このアプリの「音声入力ソース」ドロップダウンで<strong>「ステレオミキサー」</strong>を選択します。</li>
+                                    <li class="text-amber-800 italic">（※ステレオミキサーが無い場合は、無料の「VB-Audio Virtual Cable」をインストールして選択してください）</li>
+                                </ol>
+                            </div>
+                        </div>
+
+                        <!-- AI文脈自動補正 (Gemini連携) -->
+                        <div class="bg-gradient-to-br from-indigo-900/95 to-purple-900/95 text-white p-4 rounded-xl shadow-sm border border-indigo-700/60 space-y-3">
+                            <div class="flex items-center justify-between flex-wrap gap-2">
                                 <div class="flex items-center space-x-2">
-
+                                    <span class="p-1.5 bg-purple-500/30 rounded-lg text-purple-300 border border-purple-400/30">
+                                        <i class="fa-solid fa-wand-magic-sparkles text-sm"></i>
+                                    </span>
+                                    <div>
+                                        <h4 class="text-xs font-bold text-white flex items-center gap-1.5">
+                                            AI 文脈自動補正 (Gemini連携)
+                                            <span id="geminiStatusBadge" class="text-[10px] px-2 py-0.5 rounded-full font-bold bg-slate-700 text-slate-300">未設定</span>
+                                        </h4>
+                                        <p class="text-[11px] text-indigo-200">同音異義語を文脈からAIが自動判別・多言語翻訳</p>
+                                    </div>
+                                </div>
+                                <div class="flex items-center space-x-2">
                                     <button id="toggleGeminiSettingsBtn" type="button" class="text-[11px] px-2 py-1 rounded-lg bg-indigo-900/80 hover:bg-indigo-800 text-indigo-200 border border-indigo-700/60 flex items-center gap-1 transition-colors cursor-pointer" title="AI詳細設定を開閉">
                                         <i class="fa-solid fa-gear text-[10px]"></i>
                                         <span id="geminiSettingsBtnText">詳細設定</span>
                                     </button>
-
                                     <label class="relative inline-flex items-center cursor-pointer">
-
                                         <input type="checkbox" id="geminiAiToggle" class="sr-only peer">
-
                                         <div class="w-9 h-5 bg-slate-700 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-slate-300 after:border after:rounded-full after:h-4 after:w-4 after:transition-all peer-checked:bg-purple-600"></div>
-
                                         <span class="ml-2 text-xs font-semibold text-indigo-100" id="geminiToggleLabel">AI補正: OFF</span>
-
                                     </label>
-
                                 </div>
-
                             </div>
 
-                            <!-- Gemini AI Settings Detail Container (折りたたみ可能) -->
+                            <!-- Gemini AI Settings Detail Container -->
                             <div id="geminiSettingsDetailContainer" class="space-y-3 pt-2">
-
-                                <!-- API Key Masked Display (キー設定済み時に自動表示・漏洩防止) -->
-
                                 <div id="apiKeyMaskedDisplay" class="hidden flex-col sm:flex-row items-center justify-between gap-2 p-2.5 bg-indigo-950/70 rounded-xl border border-purple-500/30 text-xs">
-
                                     <div class="flex items-center space-x-2 min-w-0">
-
                                         <i class="fa-solid fa-lock text-purple-400 text-sm pl-1 shrink-0"></i>
-
                                         <div class="truncate">
-
-                                            <span class="font-bold text-white text-xs">APIキー保存済み (暗号化保護中)</span>
-
+                                            <span class="font-bold text-white text-xs">APIキー保存済み</span>
                                             <span id="maskedKeyText" class="font-mono text-[11px] text-purple-200 ml-2">AIzaSy••••••••••••••••</span>
-
                                         </div>
-
                                     </div>
-
                                     <div class="flex gap-1.5 shrink-0">
-
-                                        <button id="toggleEditKeyBtn" type="button" class="px-2.5 py-1 bg-indigo-800/80 hover:bg-indigo-700 text-indigo-200 text-xs rounded-lg transition-colors border border-indigo-600/50 flex items-center">
-
-                                            <i class="fa-solid fa-pen-to-square mr-1"></i> キーを変更 / 削除
-
+                                        <button id="toggleEditKeyBtn" type="button" class="px-2.5 py-1 bg-indigo-800/80 hover:bg-indigo-700 text-indigo-200 text-xs rounded-lg transition-colors border border-indigo-600/50 flex items-center cursor-pointer">
+                                            <i class="fa-solid fa-pen-to-square mr-1"></i> 変更 / 削除
                                         </button>
-
-                                        <button id="testGeminiBtn" type="button" class="px-3 py-1 bg-purple-600 hover:bg-purple-500 text-white font-semibold text-xs rounded-lg transition-colors shadow-sm flex items-center">
-
+                                        <button id="testGeminiBtn" type="button" class="px-3 py-1 bg-purple-600 hover:bg-purple-500 text-white font-semibold text-xs rounded-lg transition-colors shadow-sm flex items-center cursor-pointer">
                                             <i class="fa-solid fa-bolt mr-1 text-amber-300"></i> 接続テスト
-
                                         </button>
-
                                     </div>
-
                                 </div>
-
-
-
-                                <!-- API Key Input & Actions Row (未設定時または変更時に表示) -->
 
                                 <div id="apiKeyInputRow" class="flex flex-col sm:flex-row gap-2 pt-1">
-
                                     <div class="relative flex-1">
-
                                         <input type="password" id="geminiApiKeyInput" placeholder="Google AI Studio の APIキーを入力 (AQ... または AIzaSy...)" class="w-full px-3 py-1.5 text-xs bg-indigo-950/70 border border-indigo-500/50 rounded-lg text-white placeholder-indigo-300/50 focus:ring-2 focus:ring-purple-400 focus:outline-none font-mono">
-
-                                        <button id="toggleApiKeyVisibilityBtn" type="button" class="absolute right-2.5 top-1/2 -translate-y-1/2 text-indigo-300 hover:text-white text-xs" title="キーの表示/非表示">
-
+                                        <button id="toggleApiKeyVisibilityBtn" type="button" class="absolute right-2.5 top-1/2 -translate-y-1/2 text-indigo-300 hover:text-white text-xs cursor-pointer" title="キーの表示/非表示">
                                             <i class="fa-solid fa-eye" id="apiKeyEyeIcon"></i>
-
                                         </button>
-
                                     </div>
-
                                     <div class="flex gap-1.5 shrink-0">
-
-                                        <button id="saveApiKeyBtn" type="button" class="px-3 py-1.5 bg-purple-600 hover:bg-purple-500 text-white font-semibold text-xs rounded-lg transition-colors shadow-sm flex items-center">
-
+                                        <button id="saveApiKeyBtn" type="button" class="px-3 py-1.5 bg-purple-600 hover:bg-purple-500 text-white font-semibold text-xs rounded-lg transition-colors shadow-sm flex items-center cursor-pointer">
                                             <i class="fa-solid fa-floppy-disk mr-1"></i> 保存
-
                                         </button>
-
-                                        <button id="cancelEditKeyBtn" type="button" class="hidden px-2.5 py-1.5 bg-slate-800 hover:bg-slate-700 text-slate-300 text-xs rounded-lg transition-colors border border-slate-600">
-
+                                        <button id="cancelEditKeyBtn" type="button" class="hidden px-2.5 py-1.5 bg-slate-800 hover:bg-slate-700 text-slate-300 text-xs rounded-lg transition-colors border border-slate-600 cursor-pointer">
                                             キャンセル
-
                                         </button>
-
-                                        <button id="testGeminiBtn2" type="button" class="px-3 py-1.5 bg-indigo-800 hover:bg-indigo-700 text-indigo-100 font-semibold text-xs rounded-lg transition-colors border border-indigo-600/60 flex items-center">
-
+                                        <button id="testGeminiBtn2" type="button" class="px-3 py-1.5 bg-indigo-800 hover:bg-indigo-700 text-indigo-100 font-semibold text-xs rounded-lg transition-colors border border-indigo-600/60 flex items-center cursor-pointer">
                                             <i class="fa-solid fa-bolt mr-1 text-amber-400"></i> 接続テスト
-
                                         </button>
-
                                     </div>
-
                                 </div>
 
-                                <!-- AI Model Preference Row -->
                                 <div class="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-1.5 pt-2 border-t border-indigo-900/50 text-xs">
                                     <div class="flex items-center gap-1.5 text-indigo-200">
                                         <i class="fa-solid fa-gauge-high text-amber-400 text-xs"></i>
@@ -474,858 +745,82 @@
                                         <option value="quality">✨ 本番安定品質 (2.5-flash / ~3.0秒)</option>
                                     </select>
                                 </div>
-
-                                <!-- Test Result Box -->
-
-                                <div id="geminiTestResultBox" class="hidden p-2.5 bg-indigo-950/90 rounded-lg border border-purple-500/40 text-xs space-y-1 animate-fadeIn">
-
-                                    <div class="flex justify-between items-center text-[11px] text-purple-200 font-bold">
-
-                                        <span><i class="fa-solid fa-circle-check text-emerald-400 mr-1"></i> AIテスト結果:</span>
-
-                                        <span id="geminiLatencyText" class="font-mono text-[10px] text-purple-300"></span>
-
-                                    </div>
-
-                                    <div id="geminiTestOutput" class="text-xs text-white font-medium pl-1"></div>
-
-                                </div>
-
-                            </div>
-
-                        </div>
-
-
-
-                        <!-- AI品質モニタリング ダッシュボード -->
-
-                        <div id="aiStatsPanel" class="hidden bg-gradient-to-br from-slate-800/95 to-slate-900/95 text-white p-3 rounded-2xl shadow-sm border border-slate-700/60 mb-4">
-
-                            <div class="flex items-center justify-between mb-2">
-
-                                <h4 class="text-xs font-bold flex items-center gap-1.5">
-
-                                    <i class="fa-solid fa-chart-line text-emerald-400"></i>
-
-                                    AI補正統計（リアルタイム）
-
-                                    <span id="aiStatsSessionTime" class="text-[10px] text-slate-400 font-mono"></span>
-
-                                </h4>
-
-                                <span id="aiStatsSectionBadge" class="text-[10px] px-2 py-0.5 rounded-full font-bold bg-slate-600 text-slate-200">
-
-                                    🎤 一般
-
-                                </span>
-
-                            </div>
-
-                            <div class="grid grid-cols-2 sm:grid-cols-4 gap-2 text-center">
-
-                                <div class="bg-slate-700/50 rounded-lg p-2">
-
-                                    <div class="text-lg font-bold text-white" id="statTotalCaptions">0</div>
-
-                                    <div class="text-[10px] text-slate-400">処理文数</div>
-
-                                </div>
-
-                                <div class="bg-slate-700/50 rounded-lg p-2">
-
-                                    <div class="text-lg font-bold text-purple-300" id="statAiRate">0%</div>
-
-                                    <div class="text-[10px] text-slate-400">AI補正率</div>
-
-                                </div>
-
-                                <div class="bg-slate-700/50 rounded-lg p-2">
-
-                                    <div class="text-lg font-bold text-emerald-300" id="statAvgLatency">—</div>
-
-                                    <div class="text-[10px] text-slate-400">平均応答</div>
-
-                                </div>
-
-                                <div class="bg-slate-700/50 rounded-lg p-2">
-
-                                    <div class="text-lg font-bold text-amber-300" id="statErrorRate">0%</div>
-
-                                    <div class="text-[10px] text-slate-400">エラー率</div>
-
-                                </div>
-
-                            </div>
-
-                            <!-- AIステータス / エラー通知フッター -->
-
-                            <div id="aiStatsStatusFooter" class="hidden text-[10px] pt-1.5 border-t border-slate-700/50 flex items-center justify-between text-slate-300">
-
-                                <span id="aiStatsStatusText" class="truncate"></span>
-
-                                <span id="aiStatsRateLimitBadge" class="hidden px-1.5 py-0.2 bg-amber-500/20 text-amber-300 rounded font-bold shrink-0">保護ガード作動中</span>
-
-                            </div>
-
-                        </div>
-
-                        <!-- 本日の登壇者・固有名詞メモ ＆ 折りたたみ式「式次第テンプレート」（ステップ3.58 4-2） -->
-                        <div class="bg-amber-50/70 p-2.5 rounded-xl border border-amber-200/80 mb-3">
-                            <div class="flex items-center justify-between mb-1.5 gap-2">
-                                <label for="todayContextInput" class="text-xs font-bold text-amber-950 flex items-center gap-1.5 cursor-pointer">
-                                    <i class="fa-solid fa-clipboard-list text-amber-600"></i>
-                                    <span>📋 本日の登壇者・固有名詞</span>
-                                </label>
-                                <div class="flex items-center gap-2">
-                                    <button id="toggleAgendaFormBtn" type="button" class="text-[11px] font-semibold text-amber-800 hover:text-amber-950 bg-amber-100/90 hover:bg-amber-200/80 px-2 py-0.5 rounded-md border border-amber-300/80 transition-colors flex items-center gap-1 cursor-pointer" aria-expanded="false">
-                                        <i class="fa-solid fa-list-check text-[10px]"></i>
-                                        <span id="toggleAgendaFormBtnText">式次第フォーム</span>
-                                    </button>
-                                    <button id="clearTodayContextBtn" type="button" class="text-[11px] text-slate-400 hover:text-red-500 transition-colors flex items-center gap-0.5 cursor-pointer" title="メモと式次第をクリア">
-                                        <i class="fa-solid fa-eraser text-[10px]"></i>
-                                        <span>クリア</span>
-                                    </button>
-                                </div>
-                            </div>
-                            <input type="text" id="todayContextInput" placeholder="例: 木里兄弟 (きさと), 中塚ビショップ, 岡山ステーク（カンマ区切り・カッコ内ふりがな対応）" class="w-full px-2.5 py-1.5 text-xs bg-white border border-amber-300 rounded-lg text-slate-800 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-amber-500 shadow-xs">
-
-                            <!-- 折りたたみ式・聖餐会式次第クイック入力パネル -->
-                            <div id="todayAgendaPanel" class="hidden mt-2 pt-2 border-t border-amber-200/80 space-y-2">
-                                <div class="grid grid-cols-1 sm:grid-cols-2 gap-1.5">
-                                    <div>
-                                        <label for="agendaPresidingInput" class="block text-[10px] font-bold text-amber-900 mb-0.5">管理 (Presiding)</label>
-                                        <input type="text" id="agendaPresidingInput" placeholder="例: 中塚ビショップ (なかつか)" class="w-full px-2 py-1 text-xs bg-white border border-amber-300/90 rounded-md text-slate-800 placeholder-slate-400 focus:outline-none focus:ring-1 focus:ring-amber-500">
-                                    </div>
-                                    <div>
-                                        <label for="agendaConductingInput" class="block text-[10px] font-bold text-amber-900 mb-0.5">司会 (Conducting)</label>
-                                        <input type="text" id="agendaConductingInput" placeholder="例: 田中兄弟 (たなか)" class="w-full px-2 py-1 text-xs bg-white border border-amber-300/90 rounded-md text-slate-800 placeholder-slate-400 focus:outline-none focus:ring-1 focus:ring-amber-500">
-                                    </div>
-                                </div>
-                                <div>
-                                    <div class="text-[10px] font-bold text-amber-900 mb-0.5">本日の賛美歌番号（入力で曲名自動補完）</div>
-                                    <div class="grid grid-cols-4 gap-1.5">
-                                        <input type="number" id="agendaHymnOpening" min="1" max="200" placeholder="開会" class="w-full px-2 py-1 text-xs bg-white border border-amber-300/90 rounded-md text-slate-800 placeholder-slate-400 focus:outline-none focus:ring-1 focus:ring-amber-500">
-                                        <input type="number" id="agendaHymnSacrament" min="1" max="200" placeholder="聖餐" class="w-full px-2 py-1 text-xs bg-white border border-amber-300/90 rounded-md text-slate-800 placeholder-slate-400 focus:outline-none focus:ring-1 focus:ring-amber-500">
-                                        <input type="number" id="agendaHymnIntermediate" min="1" max="200" placeholder="中間" class="w-full px-2 py-1 text-xs bg-white border border-amber-300/90 rounded-md text-slate-800 placeholder-slate-400 focus:outline-none focus:ring-1 focus:ring-amber-500">
-                                        <input type="number" id="agendaHymnClosing" min="1" max="200" placeholder="閉会" class="w-full px-2 py-1 text-xs bg-white border border-amber-300/90 rounded-md text-slate-800 placeholder-slate-400 focus:outline-none focus:ring-1 focus:ring-amber-500">
-                                    </div>
-                                    <div id="agendaHymnPreview" class="hidden mt-1 text-[10px] text-amber-900 bg-white/80 rounded px-2 py-1 border border-amber-200/70 leading-relaxed"></div>
-                                </div>
-                                <div>
-                                    <label for="agendaSpeakersInput" class="block text-[10px] font-bold text-amber-900 mb-0.5">祈り・話者（氏名とふりがな・カンマ区切り）</label>
-                                    <input type="text" id="agendaSpeakersInput" placeholder="例: 木里兄弟 (きさと), 松本姉妹 (まつもと)" class="w-full px-2 py-1 text-xs bg-white border border-amber-300/90 rounded-md text-slate-800 placeholder-slate-400 focus:outline-none focus:ring-1 focus:ring-amber-500">
-                                </div>
                             </div>
                         </div>
 
-                        <!-- 話者の言語（入力音声認識）ワンタップ切替スイッチ -->
-                        <div class="bg-indigo-50/70 p-2.5 rounded-xl border border-indigo-200/80 mb-3 flex items-center justify-between flex-wrap gap-2">
-                            <div class="flex items-center space-x-1.5 pl-1">
-                                <i class="fa-solid fa-microphone-lines text-indigo-600 text-sm"></i>
-                                <span class="text-xs font-bold text-indigo-950">話者の言語:</span>
-                                <span id="currentInputLangBadge" class="text-[10px] px-2 py-0.5 rounded-full font-bold bg-indigo-600 text-white">🇯🇵 日本語</span>
-                            </div>
-                            <div class="flex space-x-1.5">
-                                <button id="inputLangJaBtn" type="button" class="px-2.5 py-1.5 rounded-lg text-xs font-bold bg-indigo-600 text-white shadow-xs transition-all flex items-center gap-1 cursor-pointer">
-                                    🇯🇵 日本語 (通常)
-                                </button>
-                                <button id="inputLangEnBtn" type="button" class="px-2.5 py-1.5 rounded-lg text-xs font-semibold bg-white hover:bg-slate-100 text-slate-700 border border-slate-200 shadow-xs transition-all flex items-center gap-1 cursor-pointer">
-                                    🇺🇸 英語 (宣教師等)
-                                </button>
-                                <button id="inputLangTlBtn" type="button" class="px-2.5 py-1.5 rounded-lg text-xs font-semibold bg-white hover:bg-slate-100 text-slate-700 border border-slate-200 shadow-xs transition-all flex items-center gap-1 cursor-pointer">
-                                    🇵🇭 タガログ語
-                                </button>
-                            </div>
-                        </div>
-
-                        <!-- 音声認識エンジン切替（Gemini Live [Live 1優先/3.5 Live自動退避] / Web Speech API） -->
-                        <div class="flex flex-wrap items-center justify-between gap-2 p-2.5 bg-indigo-50/70 border border-indigo-100 rounded-xl my-2">
-                            <div class="flex items-center gap-1.5 pl-1">
-                                <i class="fa-solid fa-bolt text-amber-500 text-sm"></i>
-                                <span class="text-xs font-bold text-indigo-950">認識エンジン:</span>
-                                <span id="activeLiveModelBadge" class="hidden text-[10px] px-2 py-0.5 rounded-full font-bold border shadow-xs"></span>
-                            </div>
-                            <div class="flex flex-wrap items-center gap-2">
-                                <label class="inline-flex items-center gap-1.5 cursor-pointer text-xs font-bold text-indigo-950 bg-white px-2.5 py-1 rounded-lg border border-indigo-200 shadow-xs hover:bg-indigo-50">
-                                    <input type="radio" name="asrEngineRadio" value="gemini-live" checked class="text-indigo-600 focus:ring-indigo-500">
-                                    <span>⚡ Gemini Live (推奨・超高精度)</span>
-                                </label>
-                                <select id="liveAsrModelSelect" title="Gemini Live 音声認識モデルの切替（認識中もシームレス切替可能）" class="text-[11px] font-semibold bg-white text-indigo-950 border border-indigo-200 rounded-lg px-2 py-1 shadow-xs focus:outline-none focus:ring-1 focus:ring-indigo-500 cursor-pointer">
-                                    <option value="auto">Live 1 優先 (自動退避)</option>
-                                    <option value="live-1">Live 1 固定 (新モデル検証)</option>
-                                    <option value="3.5-live">3.5 Live 固定 (従来)</option>
-                                </select>
-                                <label class="inline-flex items-center gap-1.5 cursor-pointer text-xs font-medium text-slate-600 bg-white px-2 py-1 rounded-lg border border-slate-200 hover:bg-slate-100">
-                                    <input type="radio" name="asrEngineRadio" value="webspeech" class="text-indigo-600 focus:ring-indigo-500">
-                                    <span>📢 Web Speech API</span>
-                                </label>
-                            </div>
-                        </div>
-
-                        <!-- Main Action Buttons -->
-
-                        <div class="flex flex-wrap gap-3 my-4">
-
-                            <button id="toggleRecognitionBtn" class="flex-1 sm:flex-initial inline-flex items-center justify-center px-6 py-3 bg-indigo-600 hover:bg-indigo-700 text-white font-semibold rounded-xl shadow-sm transition-all text-sm">
-
-                                <i class="fa-solid fa-play mr-2" id="playIcon"></i>
-
-                                <span id="recognizeBtnText">音声認識スタート</span>
-
-                            </button>
-
-
-
-                            <!-- 配信一時停止ボタン -->
-
-                            <button id="togglePauseBtn" class="inline-flex items-center justify-center px-4 py-3 bg-amber-500 hover:bg-amber-600 text-white font-semibold rounded-xl shadow-sm transition-all text-sm">
-
-                                <i class="fa-solid fa-pause mr-2" id="pauseIcon"></i>
-
-                                <span id="pauseBtnText">配信一時停止</span>
-
-                            </button>
-
-
-
-                            <button id="clearTranscriptsBtn" class="inline-flex items-center justify-center px-4 py-3 bg-slate-100 hover:bg-slate-200 text-slate-700 font-medium rounded-xl transition-all text-sm">
-
-                                <i class="fa-solid fa-trash-can mr-2"></i> 表示クリア
-
-                            </button>
-
-                        </div>
-
-                        <!-- 聖餐の祈り クイック配信パネル -->
-                        <div class="flex items-center gap-2 mb-3 bg-amber-50/70 border border-amber-200/80 rounded-xl px-3 py-2">
-                            <span class="text-xs font-bold text-amber-900 flex items-center gap-1 shrink-0">
-                                <i class="fa-solid fa-scroll text-amber-700"></i> 聖餐の祈り:
-                            </span>
-                            <button id="quickSacramentBreadBtn" type="button" class="inline-flex items-center justify-center px-3 py-1.5 bg-white hover:bg-amber-100 text-amber-900 border border-amber-300 font-semibold rounded-lg shadow-2xs transition-all text-xs cursor-pointer">
-                                🍞 パンの祈り
-                            </button>
-                            <button id="quickSacramentWaterBtn" type="button" class="inline-flex items-center justify-center px-3 py-1.5 bg-white hover:bg-blue-100 text-blue-900 border border-blue-300 font-semibold rounded-lg shadow-2xs transition-all text-xs cursor-pointer">
-                                💧 水の祈り
-                            </button>
-                        </div>
-
-
-
-                        <!-- 配信モード切替スイッチ (自動配信 / 手動確認配信) -->
-
-                        <div class="flex items-center justify-between bg-slate-100 p-1.5 rounded-xl border border-slate-200 mt-2 mb-3">
-
-                            <span class="text-xs font-bold text-slate-600 pl-2 flex items-center">
-
+                        <!-- 配信モード切替 -->
+                        <div class="flex items-center justify-between bg-slate-100 p-2 rounded-xl border border-slate-200 flex-wrap gap-2">
+                            <span class="text-xs font-bold text-slate-600 pl-1 flex items-center">
                                 <i class="fa-solid fa-tower-broadcast mr-1.5 text-indigo-600"></i>配信モード:
-
                             </span>
-
                             <div class="flex space-x-1">
-
-                                <button id="modeAutoBtn" type="button" class="px-3 py-1.5 rounded-lg text-xs font-semibold bg-white text-indigo-700 shadow-sm border border-slate-200 transition-all flex items-center">
-
+                                <button id="modeAutoBtn" type="button" class="px-3 py-1.5 rounded-lg text-xs font-semibold bg-white text-indigo-700 shadow-sm border border-slate-200 transition-all flex items-center cursor-pointer">
                                     <i class="fa-solid fa-bolt mr-1.5 text-amber-500"></i>自動配信 (リアルタイム)
-
                                 </button>
-
-                                <button id="modeManualBtn" type="button" class="px-3 py-1.5 rounded-lg text-xs font-semibold text-slate-600 hover:text-slate-900 transition-all flex items-center">
-
+                                <button id="modeManualBtn" type="button" class="px-3 py-1.5 rounded-lg text-xs font-semibold text-slate-600 hover:text-slate-900 transition-all flex items-center cursor-pointer">
                                     <i class="fa-solid fa-pen-to-square mr-1.5 text-indigo-500"></i>手動確認配信
-
                                 </button>
-
                             </div>
-
                         </div>
 
-
-
-                        <!-- 手動配信エディターボックス (手動モード時のみ表示) -->
-
-                        <div id="manualBroadcastArea" class="hidden mt-3 p-4 bg-indigo-50/70 rounded-xl border border-indigo-200 space-y-3">
-
-                            <div class="flex items-center justify-between flex-wrap gap-1">
-
-                                <div class="flex items-center space-x-2">
-
-                                    <span class="text-xs font-bold text-indigo-950 flex items-center">
-
-                                        <i class="fa-solid fa-pen-nib mr-1.5 text-indigo-600"></i>手動配信キュー（確認・編集後に送信）
-
-                                    </span>
-
-                                    <span id="manualQueueCountBadge" class="hidden px-2 py-0.5 bg-amber-100 text-amber-800 rounded-full font-bold text-[10px] border border-amber-300">待機中: 0件</span>
-
-                                </div>
-
-                                <span class="text-[11px] text-indigo-600 font-medium hidden sm:inline">
-
-                                    ショートカット: <kbd class="px-1.5 py-0.5 bg-white border border-indigo-300 rounded font-mono text-[10px] shadow-sm">Ctrl + Enter</kbd> 送信 / <kbd class="px-1.5 py-0.5 bg-white border border-indigo-300 rounded font-mono text-[10px] shadow-sm">Ctrl + ↓</kbd> 次の文を連結
-
-                                </span>
-
-                            </div>
-
-                            <textarea id="manualCaptionInput" rows="2" class="w-full p-2.5 bg-white border border-indigo-300 rounded-xl text-sm font-medium text-slate-900 placeholder-slate-400 focus:ring-2 focus:ring-indigo-500 focus:outline-none shadow-sm resize-y" placeholder="音声認識されたテキストがここに入ります。キーボードで直接編集して「配信」ボタンを押してください..."></textarea>
-
-                            
-
-                            <!-- 次の待機文プレビューボックス (待機キューに文がある時のみ自動表示) -->
-
-                            <div id="manualNextPreviewBox" class="hidden p-2.5 bg-indigo-100/75 border border-indigo-200/90 rounded-xl text-xs text-indigo-950 flex items-center justify-between gap-2 shadow-xs transition-all animate-fadeIn">
-
-                                <div class="flex items-center space-x-2 min-w-0 flex-1">
-
-                                    <span class="px-1.5 py-0.5 bg-indigo-600 text-white rounded-md font-bold text-[10px] shrink-0 tracking-wide flex items-center">
-
-                                        <i class="fa-solid fa-angles-down mr-1"></i>次の一文
-
-                                    </span>
-
-                                    <span id="manualNextPreviewText" class="font-medium text-slate-800 text-xs truncate select-none"></span>
-
-                                </div>
-
-                                <button id="quickJoinNextBtn" type="button" class="text-[11px] text-indigo-700 hover:text-indigo-900 font-bold hover:underline shrink-0 flex items-center px-1.5 py-0.5 rounded bg-white border border-indigo-200 shadow-2xs" title="この文を現在のエディター末尾に連結します">
-
-                                    <i class="fa-solid fa-plus mr-1 text-indigo-600"></i>連結
-
-                                </button>
-
-                            </div>
-
-                            <!-- 待機キューの見える化リスト（2件以上ある時に展開表示） -->
-                            <div id="manualQueueListBox" class="hidden space-y-1.5 pt-1">
-                                <div class="flex items-center justify-between text-[11px] font-semibold text-indigo-900 px-1">
-                                    <span class="flex items-center"><i class="fa-solid fa-list-ol mr-1 text-indigo-500"></i>待機中キュー一覧</span>
-                                    <span class="text-[10px] text-slate-400">クリックでエディターに読み込み</span>
-                                </div>
-                                <div id="manualQueueListItems" class="space-y-1 max-h-32 overflow-y-auto pr-1">
-                                    <!-- 動的にアイテムが挿入される -->
-                                </div>
-                            </div>
-
-
-
-                            <div class="flex items-center justify-between gap-2 flex-wrap sm:flex-nowrap">
-
-                                <div class="text-[11px] text-slate-500 flex items-center">
-
-                                    <i class="fa-solid fa-circle-info mr-1 text-slate-400"></i>送信すると全聴講者のスマホへ即座に届きます
-
-                                </div>
-
-                                <div class="flex space-x-2">
-
-                                    <button id="loadNextManualBtn" type="button" class="px-3 py-1.5 bg-indigo-100 hover:bg-indigo-200 text-indigo-800 text-xs font-semibold rounded-lg border border-indigo-300 transition-all flex items-center shadow-xs" title="待機中の次の1文を現在の文末に連結します（ショートカット: Ctrl + ↓）">
-
-                                        <i class="fa-solid fa-plus mr-1 text-indigo-600"></i>次の文を連結
-
-                                    </button>
-
-                                    <button id="discardManualBtn" type="button" class="px-3 py-1.5 bg-white hover:bg-slate-100 text-slate-600 text-xs font-semibold rounded-lg border border-slate-300 transition-all flex items-center">
-
-                                        <i class="fa-solid fa-xmark mr-1 text-red-500"></i>破棄
-
-                                    </button>
-
-                                    <button id="sendManualBtn" type="button" class="px-4 py-1.5 bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold rounded-lg shadow-sm transition-all flex items-center">
-
-                                        <i class="fa-solid fa-paper-plane mr-1.5"></i>聴講者へ配信
-
-                                    </button>
-
-                                </div>
-
-                            </div>
-
-                        </div>
-
-                    </div>
-
-
-
-                    <!-- Live Interim Output Box -->
-
-                    <div class="mt-4 p-4 bg-slate-50 rounded-xl border border-slate-200">
-
-                        <span class="text-xs font-semibold text-slate-400 uppercase tracking-wider block mb-1">現在の入力音声（リアルタイム補正中）</span>
-
-                        <p id="interimText" class="text-base text-indigo-900 font-medium italic min-h-[1.5rem]" aria-live="polite">「▶ 音声認識スタート」を押して発話してください...</p>
-
-                    </div>
-
-                </div>
-
-
-
-                <div class="bg-white rounded-2xl p-6 shadow-sm border border-slate-200 flex flex-col items-center text-center justify-center">
-
-                    <h3 class="text-sm font-bold text-slate-800 mb-2">聴講者用 QRコード</h3>
-
-                    <p class="text-xs text-slate-500 mb-4">スマホでかざすだけで字幕を表示できます</p>
-
-
-
-                    <!-- QR Code Canvas Container -->
-
-                    <div id="qrcode" class="p-2 bg-white rounded-xl shadow-inner border border-slate-100 flex items-center justify-center min-h-[140px] min-w-[140px]"></div>
-
-
-
-                    <div class="mt-3 w-full">
-
-                        <div class="flex items-center justify-between mb-1">
-                            <p class="text-xs text-slate-400">固定ルームID:</p>
-                            <button id="editRoomIdBtn" type="button" class="text-[11px] text-indigo-600 hover:text-indigo-800 dark:text-indigo-400 dark:hover:text-indigo-300 font-semibold flex items-center gap-1 transition-colors px-1.5 py-0.5 rounded hover:bg-indigo-50 dark:hover:bg-indigo-950/50 border border-indigo-200 dark:border-indigo-800/50" title="ルームIDを変更して固定">
-                                <i class="fa-solid fa-pen-to-square"></i>
-                                <span>変更</span>
+                        <!-- 規約・免責リンク -->
+                        <div class="pt-2 border-t border-slate-100 flex items-center justify-between text-xs text-slate-500">
+                            <span>末日聖徒イエス・キリスト教会 多言語字幕配信システム</span>
+                            <button id="privacyPolicyBtn" type="button" class="px-2.5 py-1 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 border border-slate-200 transition-colors flex items-center gap-1.5 cursor-pointer" title="プライバシーポリシー・免責事項">
+                                <i class="fa-solid fa-shield-halved text-[11px] text-indigo-600"></i>
+                                <span id="privacyPolicyBtnText" class="text-[11px] font-semibold">規約・免責</span>
                             </button>
                         </div>
-
-                        <code id="roomIdDisplay" class="bg-slate-100 text-slate-800 px-3 py-1 rounded text-xs font-mono select-all font-bold block truncate">接続待機中...</code>
-                        <div id="hostSignalingStatus" class="mt-1.5 text-[11px] flex items-center justify-center gap-1.5 text-amber-600 font-medium animate-pulse">
-                            <span class="w-2 h-2 rounded-full bg-amber-500"></span>
-                            <span>シグナリング接続中...</span>
-                        </div>
                     </div>
-
-
-
-                    <!-- 接続者数カウンター -->
-
-                    <div class="mt-3 w-full pt-3 border-t border-slate-100">
-
-                        <div class="flex items-center justify-center space-x-2">
-
-                            <i class="fa-solid fa-mobile-screen text-indigo-500"></i>
-
-                            <span class="text-sm font-bold text-slate-700">接続中: <span id="viewerCountDisplay" class="text-indigo-600">0</span> 台</span>
-
-                        </div>
-
-                    </div>
-
                 </div>
-
             </div>
 
+            <!-- ==================== 非表示退避コンテナ（画面非表示だが裏側の自動辞書補正・既定設定互換を100%保護） ==================== -->
+            <div id="hostHiddenLegacyControls" class="hidden" aria-hidden="true">
+                <!-- 話者言語（既定：日本語） -->
+                <span id="currentInputLangBadge">🇯🇵 日本語</span>
+                <button id="inputLangJaBtn" type="button">日本語</button>
+                <button id="inputLangEnBtn" type="button">英語</button>
+                <button id="inputLangTlBtn" type="button">タガログ語</button>
 
+                <!-- 認識エンジン（既定：Gemini Live / auto） -->
+                <span id="activeLiveModelBadge" class="hidden"></span>
+                <input type="radio" name="asrEngineRadio" value="gemini-live" checked>
+                <select id="liveAsrModelSelect">
+                    <option value="auto" selected>Live 1 優先 (自動退避)</option>
+                    <option value="live-1">Live 1 固定</option>
+                    <option value="3.5-live">3.5 Live 固定</option>
+                </select>
+                <input type="radio" name="asrEngineRadio" value="webspeech">
 
-            <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+                <!-- 聖餐の祈りボタン -->
+                <button id="quickSacramentBreadBtn" type="button">パンの祈り</button>
+                <button id="quickSacramentWaterBtn" type="button">水の祈り</button>
 
-
-
-                <!-- 日本語文字起こしログ（補正後） (左側 2カラム) -->
-                <div class="lg:col-span-2 bg-white rounded-2xl p-6 shadow-sm border border-slate-200 flex flex-col h-[520px]">
-
-                    <div class="flex flex-wrap justify-between items-center gap-2 mb-4">
-
-                        <h3 class="text-base font-bold text-slate-900 whitespace-nowrap shrink-0">
-
-                            <i class="fa-solid fa-list-check text-indigo-600 mr-2"></i>日本語文字起こしログ（補正後）
-
-                        </h3>
-
-                        <div class="flex flex-wrap items-center justify-end gap-1.5">
-
-                            <button id="downloadTranscriptBtn" class="inline-flex items-center px-2.5 py-1 bg-emerald-50 hover:bg-emerald-100 text-emerald-700 font-semibold text-xs rounded-lg transition-colors border border-emerald-200" title="文字起こしログを保存">
-
-                                <i class="fa-solid fa-download mr-1"></i> ログ保存
-
-                            </button>
-
-                            <button id="downloadDiagnosticBtn" class="inline-flex items-center px-2.5 py-1 bg-sky-50 hover:bg-sky-100 text-sky-700 font-semibold text-xs rounded-lg transition-colors border border-sky-200" title="API応答時間・エラー等の稼働テレメトリ診断ログを保存">
-
-                                <i class="fa-solid fa-chart-line mr-1"></i> 診断ログ
-
-                            </button>
-
-                            <button id="toggleAutoEmailPanelBtn" type="button" class="inline-flex items-center px-2.5 py-1 bg-rose-50 hover:bg-rose-100 text-rose-700 font-semibold text-xs rounded-lg transition-colors border border-rose-200" title="音声認識ストップ時に字幕ログ・診断ログを自動メール送信（GAS + Gmail）">
-
-                                <i class="fa-solid fa-envelope mr-1"></i> 自動メール
-
-                            </button>
-
-                            <button id="analyzeDictBtn" class="inline-flex items-center px-2.5 py-1 bg-purple-50 hover:bg-purple-100 text-purple-700 font-semibold text-xs rounded-lg transition-colors border border-purple-200" title="手動修正ログからAIが辞書候補を提案">
-
-                                <i class="fa-solid fa-wand-magic-sparkles mr-1"></i> 辞書候補AI分析
-
-                            </button>
-
-                            <button id="generateSummaryBtn" class="inline-flex items-center px-2.5 py-1 bg-amber-50 hover:bg-amber-100 text-amber-700 font-semibold text-xs rounded-lg transition-colors border border-amber-200" title="本日の説教・証の要点・聖句・実践アクションを話者別にAIが要約">
-
-                                <i class="fa-solid fa-file-lines mr-1 text-amber-600"></i> 要点サマリー作成
-
-                            </button>
-
-                            <span id="autoEmailStatusBadge" class="hidden inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-semibold bg-slate-100 text-slate-700 border border-slate-200"></span>
-
-                            <span class="text-xs text-slate-400">配信中のログ</span>
-
-                        </div>
-
+                <!-- 教会用語カスタム辞書DOM（裏側の標準辞書自動補正ロジック互換のためDOMのみ保持） -->
+                <span id="dictCountBadge">0件</span>
+                <button id="toggleDictToolsBtn" type="button"><span id="dictToolsBtnText"></span><i id="dictToolsChevron"></i></button>
+                <div id="dictToolsContainer" class="hidden">
+                    <button id="loadPresetBtn" type="button"></button>
+                    <button id="toggleBulkAreaBtn" type="button"></button>
+                    <button id="exportJsonBtn" type="button"></button>
+                    <button id="importJsonBtn" type="button"></button>
+                    <input type="file" id="jsonFileInput" accept=".json">
+                    <div id="bulkArea" class="hidden">
+                        <textarea id="bulkTextInput"></textarea>
+                        <button id="applyBulkBtn" type="button"></button>
+                        <button id="exportDictBtn" type="button"></button>
                     </div>
-
-
-
-                    <!-- 音声認識ストップ時 自動メール送信設定パネル（ステップ3.63: GAS + Gmail） -->
-
-                    <div id="autoEmailSettingsPanel" class="hidden mb-3 p-3.5 bg-rose-50/70 border border-rose-200 rounded-xl space-y-2.5 text-xs">
-
-                        <div class="flex items-center justify-between">
-
-                            <div class="flex items-center gap-2 font-bold text-rose-900">
-
-                                <i class="fa-solid fa-paper-plane text-rose-600"></i>
-
-                                <span>終了時の自動メール送信（GAS + Gmail・無料）</span>
-
-                            </div>
-
-                            <button id="closeAutoEmailPanelBtn" type="button" class="text-slate-400 hover:text-slate-600 px-1.5 py-0.5 rounded" title="パネルを閉じる">
-
-                                <i class="fa-solid fa-xmark"></i>
-
-                            </button>
-
-                        </div>
-
-                        <p class="text-[11px] text-slate-600 leading-relaxed">
-
-                            「⏹ 音声認識ストップ」を押すと、最終AI翻訳の完了を待ってから <strong>字幕ログ・診断ログ（.txt 2件添付）</strong> を確認操作なしで自動送信します。URLと合言葉はこのPCのブラウザ（localStorage）のみに保存され、外部には公開されません。
-
-                        </p>
-
-                        <div class="grid grid-cols-1 md:grid-cols-12 gap-2 items-center">
-
-                            <label class="md:col-span-5 inline-flex items-center gap-2 font-semibold text-slate-800 cursor-pointer select-none bg-white px-2.5 py-1.5 rounded-lg border border-rose-200">
-
-                                <input id="autoEmailEnabledCheckbox" type="checkbox" class="rounded border-slate-300 text-rose-600 focus:ring-rose-500">
-
-                                <span>音声認識ストップ時に自動送信する</span>
-
-                            </label>
-
-                            <label class="md:col-span-4 inline-flex items-center justify-between gap-2 bg-white px-2.5 py-1.5 rounded-lg border border-rose-200">
-
-                                <span class="text-slate-600 whitespace-nowrap">最小件数ガード:</span>
-
-                                <span class="inline-flex items-center gap-1">
-
-                                    <input id="autoEmailMinCountInput" type="number" min="1" max="50" value="3" class="w-12 px-1.5 py-0.5 text-center border border-slate-300 rounded text-xs font-mono">
-
-                                    <span class="text-slate-500">件以上</span>
-
-                                </span>
-
-                            </label>
-
-                            <button id="copyGasScriptBtn" type="button" class="md:col-span-3 inline-flex items-center justify-center px-2.5 py-1.5 bg-white hover:bg-slate-50 text-slate-700 font-semibold rounded-lg border border-slate-300 transition-colors">
-
-                                <i class="fa-solid fa-copy mr-1 text-slate-500"></i> GASコードをコピー
-
-                            </button>
-
-                        </div>
-
-                        <div class="grid grid-cols-1 md:grid-cols-12 gap-2">
-
-                            <div class="md:col-span-8">
-
-                                <label for="autoEmailGasUrlInput" class="block text-[10px] font-bold text-slate-600 mb-0.5">GAS ウェブアプリ URL（https://script.google.com/macros/s/.../exec）</label>
-
-                                <input id="autoEmailGasUrlInput" type="url" placeholder="https://script.google.com/macros/s/.../exec" class="w-full px-2.5 py-1.5 bg-white border border-slate-300 rounded-lg text-xs font-mono focus:ring-2 focus:ring-rose-400 focus:border-rose-400">
-
-                            </div>
-
-                            <div class="md:col-span-4">
-
-                                <label for="autoEmailTokenInput" class="block text-[10px] font-bold text-slate-600 mb-0.5">合言葉（SECRET_TOKEN）</label>
-
-                                <input id="autoEmailTokenInput" type="password" placeholder="GASと同じ合言葉" class="w-full px-2.5 py-1.5 bg-white border border-slate-300 rounded-lg text-xs font-mono focus:ring-2 focus:ring-rose-400 focus:border-rose-400">
-
-                            </div>
-
-                        </div>
-
-                        <div class="flex flex-wrap items-center gap-2 pt-0.5">
-
-                            <button id="saveAutoEmailSettingsBtn" type="button" class="inline-flex items-center px-3 py-1 bg-rose-600 hover:bg-rose-700 text-white font-semibold rounded-lg transition-colors">
-
-                                <i class="fa-solid fa-floppy-disk mr-1"></i> 設定を保存
-
-                            </button>
-
-                            <button id="testAutoEmailBtn" type="button" class="inline-flex items-center px-2.5 py-1 bg-white hover:bg-amber-50 text-amber-700 font-semibold rounded-lg border border-amber-300 transition-colors">
-
-                                <i class="fa-solid fa-flask mr-1"></i> テスト送信
-
-                            </button>
-
-                            <button id="sendLogsNowEmailBtn" type="button" class="inline-flex items-center px-2.5 py-1 bg-white hover:bg-emerald-50 text-emerald-700 font-semibold rounded-lg border border-emerald-300 transition-colors">
-
-                                <i class="fa-solid fa-envelope-circle-check mr-1"></i> 今すぐ手動送信
-
-                            </button>
-
-                            <span id="autoEmailPanelFeedback" class="text-[11px] text-slate-600"></span>
-
-                        </div>
-
-                    </div>
-
-
-
-                    <!-- 辞書候補AI分析 結果パネル -->
-
-                    <div id="dictAnalysisPanel" class="hidden mb-3 p-3 bg-purple-50 border border-purple-200 rounded-xl space-y-2 max-h-60 overflow-y-auto">
-
-                        <div class="flex items-center justify-between">
-
-                            <h4 class="text-xs font-bold text-purple-900 flex items-center gap-1.5">
-
-                                <i class="fa-solid fa-wand-magic-sparkles text-purple-600"></i>
-
-                                AI辞書候補分析結果
-
-                            </h4>
-
-                            <div class="flex gap-1.5">
-
-                                <button id="dictAnalysisAddAllBtn" class="px-2 py-0.5 bg-purple-600 hover:bg-purple-500 text-white font-semibold text-[10px] rounded-md transition-colors">
-
-                                    <i class="fa-solid fa-check-double mr-0.5"></i> 全て辞書に追加
-
-                                </button>
-
-                                <button id="dictAnalysisCloseBtn" class="px-2 py-0.5 bg-slate-200 hover:bg-slate-300 text-slate-600 font-semibold text-[10px] rounded-md transition-colors">
-
-                                    閉じる
-
-                                </button>
-
-                            </div>
-
-                        </div>
-
-                        <div id="dictAnalysisResults" class="space-y-1.5">
-
-                        </div>
-
-                    </div>
-
-                    <!-- 集会要点サマリー AI作成結果パネル -->
-                    <div id="summaryPanel" class="hidden mb-3 p-3.5 bg-amber-50/90 border border-amber-200 rounded-xl space-y-2.5 max-h-80 overflow-y-auto">
-                        <div class="flex items-center justify-between border-b border-amber-200/60 pb-2">
-                            <h4 class="text-xs font-bold text-amber-900 flex items-center gap-1.5">
-                                <i class="fa-solid fa-file-lines text-amber-600"></i>
-                                本日の集会要点サマリー（話者別）
-                            </h4>
-                            <div class="flex items-center gap-1.5">
-                                <button id="copySummaryBtn" class="px-2.5 py-1 bg-white hover:bg-amber-100 text-amber-800 border border-amber-300 font-semibold text-[11px] rounded-md transition-colors flex items-center gap-1 shadow-xs cursor-pointer" title="クリップボードにコピー">
-                                    <i class="fa-regular fa-copy"></i> <span>コピー</span>
-                                </button>
-                                <button id="saveSummaryBtn" class="px-2.5 py-1 bg-amber-600 hover:bg-amber-500 text-white font-semibold text-[11px] rounded-md transition-colors flex items-center gap-1 shadow-xs cursor-pointer" title="テキストファイルとして保存">
-                                    <i class="fa-solid fa-floppy-disk"></i> <span>保存</span>
-                                </button>
-                                <button id="closeSummaryBtn" class="px-2 py-1 text-amber-700 hover:text-amber-900 hover:bg-amber-100 font-bold text-xs rounded-md transition-colors cursor-pointer" title="閉じる">
-                                    <i class="fa-solid fa-xmark"></i>
-                                </button>
-                            </div>
-                        </div>
-                        <div id="summaryLoading" class="hidden py-4 text-center text-xs text-amber-700">
-                            <i class="fa-solid fa-spinner fa-spin mr-1.5 text-amber-600"></i> AIが本日の文字起こしログから話者ごとに要点を抽出・整理しています...
-                        </div>
-                        <div id="summaryContent" class="text-xs text-slate-800 leading-relaxed select-text font-sans whitespace-pre-wrap bg-white/80 p-3 rounded-lg border border-amber-200/50"></div>
-                    </div>
-
-                    <div id="hostTranscriptLog" class="flex-1 overflow-y-auto caption-scroll bg-slate-50 rounded-xl p-4 space-y-3 border border-slate-200" aria-live="polite" aria-atomic="false">
-
-                        <p class="text-xs text-slate-400 text-center italic my-auto">ここに発話された内容が正しい単語に置換されて記録されます...</p>
-
-                    </div>
-
                 </div>
-
-
-
-                <!-- 教会用語カスタム辞書 (右側 1カラム) -->
-                <div class="bg-white rounded-2xl p-6 shadow-sm border border-slate-200 flex flex-col">
-
-                    <div class="flex items-center justify-between mb-3">
-
-                        <h3 class="text-base font-bold text-slate-900">
-
-                            <i class="fa-solid fa-book-bookmark text-indigo-600 mr-2"></i>教会用語カスタム辞書
-
-                        </h3>
-
-                        <span id="dictCountBadge" class="text-xs px-2 py-0.5 rounded-full bg-indigo-50 text-indigo-700 font-bold">0件</span>
-
-                    </div>
-
-
-
-                    <p class="text-xs text-slate-500 mb-3">
-
-                        誤変換されやすい「音/ひらがな」を正しい「教会用語」に自動置換します。
-
-                    </p>
-
-                    <!-- 一括管理・バックアップ 開閉トグルボタン -->
-                    <div class="mb-3">
-                        <button id="toggleDictToolsBtn" type="button" class="w-full py-1.5 px-3 bg-slate-100 hover:bg-slate-200 text-slate-700 font-semibold text-xs rounded-lg transition-colors border border-slate-200 flex items-center justify-between cursor-pointer">
-                            <span class="flex items-center gap-1.5">
-                                <i class="fa-solid fa-toolbox text-slate-500"></i>
-                                <span id="dictToolsBtnText">🛠️ 一括管理・バックアップ（開く）</span>
-                            </span>
-                            <i id="dictToolsChevron" class="fa-solid fa-chevron-down text-slate-400 text-xs transition-transform duration-200"></i>
-                        </button>
-                    </div>
-
-                    <!-- Bulk & Backup Actions Panel (折りたたみコンテナ) -->
-                    <div id="dictToolsContainer" class="hidden">
-                        <!-- Bulk & Backup Actions Panel -->
-
-                        <div class="flex flex-wrap gap-1.5 mb-4">
-
-                            <button id="loadPresetBtn" type="button" class="flex-1 py-1.5 px-2 bg-amber-50 hover:bg-amber-100 text-amber-800 font-medium text-xs rounded-lg transition-colors border border-amber-200 flex items-center justify-center">
-
-                                <i class="fa-solid fa-wand-magic-sparkles mr-1 text-amber-600"></i> 教会標準200語超を一括読み込み
-
-                            </button>
-
-                            <button id="toggleBulkAreaBtn" type="button" class="py-1.5 px-2.5 bg-slate-100 hover:bg-slate-200 text-slate-700 font-medium text-xs rounded-lg transition-colors border border-slate-200">
-
-                                <i class="fa-solid fa-file-import mr-1"></i> テキスト一括
-
-                            </button>
-
-                        </div>
-
-
-
-                        <!-- JSON Backup & Restore Actions -->
-
-                        <div class="flex gap-1.5 mb-4">
-
-                            <button id="exportJsonBtn" type="button" class="flex-1 py-1 px-2 bg-indigo-50 hover:bg-indigo-100 text-indigo-700 font-semibold text-[11px] rounded-lg transition-colors border border-indigo-200 flex items-center justify-center">
-
-                                <i class="fa-solid fa-file-export mr-1"></i> 辞書JSON保存
-
-                            </button>
-
-                            <button id="importJsonBtn" type="button" class="flex-1 py-1 px-2 bg-slate-100 hover:bg-slate-200 text-slate-700 font-semibold text-[11px] rounded-lg transition-colors border border-slate-200 flex items-center justify-center">
-
-                                <i class="fa-solid fa-file-arrow-up mr-1"></i> JSON読込
-
-                            </button>
-
-                            <input type="file" id="jsonFileInput" accept=".json" class="hidden">
-
-                        </div>
-
-
-
-                        <!-- Bulk Text Input Area -->
-
-                        <div id="bulkArea" class="hidden flex-col gap-2 mb-4 p-3 bg-slate-50 rounded-xl border border-slate-200">
-
-                            <label class="block text-[11px] font-semibold text-slate-600">
-
-                                一括入力（1行ごとに <code>誤変換,正しい表記</code> または <code>誤変換:正しい表記</code>）
-
-                            </label>
-
-                            <textarea id="bulkTextInput" rows="4" placeholder="せいさん,聖餐&#10;しんけん,神権&#10;かんちょう,管長" class="w-full p-2 text-xs font-mono border border-slate-300 rounded-lg focus:ring-2 focus:ring-indigo-500 focus:outline-none"></textarea>
-
-                            <div class="flex gap-2">
-
-                                <button id="applyBulkBtn" type="button" class="flex-1 py-1.5 bg-indigo-600 hover:bg-indigo-700 text-white font-semibold text-xs rounded-lg transition-colors">
-
-                                    一括登録を実行
-
-                                </button>
-
-                                <button id="exportDictBtn" type="button" class="py-1.5 px-3 bg-slate-200 hover:bg-slate-300 text-slate-700 font-semibold text-xs rounded-lg transition-colors">
-
-                                    テキスト抽出
-
-                                </button>
-
-                            </div>
-
-                        </div>
-                    </div>
-
-
-
-                    <!-- Single Term Form -->
-
-                    <form id="addDictForm" class="space-y-3 mb-4">
-
-                        <input type="hidden" id="editingKey" value="">
-
-                        <div class="grid grid-cols-2 gap-2">
-
-                            <div>
-
-                                <label for="dictKey" class="block text-[11px] font-medium text-slate-600 mb-1">誤変換・読み</label>
-
-                                <input type="text" id="dictKey" placeholder="せいさん" required class="w-full px-2.5 py-1.5 text-xs border border-slate-300 rounded-lg focus:ring-2 focus:ring-indigo-500 focus:outline-none">
-
-                            </div>
-
-                            <div>
-
-                                <label for="dictVal" class="block text-[11px] font-medium text-slate-600 mb-1">正しい用語</label>
-
-                                <input type="text" id="dictVal" placeholder="聖餐" required class="w-full px-2.5 py-1.5 text-xs border border-slate-300 rounded-lg focus:ring-2 focus:ring-indigo-500 focus:outline-none">
-
-                            </div>
-
-                        </div>
-
-                        <div class="flex gap-2">
-
-                            <button id="saveDictBtn" type="submit" class="flex-1 py-1.5 bg-indigo-50 hover:bg-indigo-100 text-indigo-700 font-semibold text-xs rounded-lg transition-colors border border-indigo-200">
-
-                                <i class="fa-solid fa-plus mr-1" id="saveDictIcon"></i> <span id="saveDictBtnText">単語を追加</span>
-
-                            </button>
-
-                            <button id="cancelEditBtn" type="button" class="hidden py-1.5 px-3 bg-slate-100 hover:bg-slate-200 text-slate-600 font-semibold text-xs rounded-lg transition-colors border border-slate-200">
-
-                                キャンセル
-
-                            </button>
-
-                            <button id="clearAllDictBtn" type="button" class="py-1.5 px-3 bg-red-50 hover:bg-red-100 text-red-600 font-semibold text-xs rounded-lg transition-colors border border-red-200">
-
-                                全消去
-
-                            </button>
-
-                        </div>
-
-                    </form>
-
-
-
-                    <!-- Dictionary List Container (イベント委譲で XSS 対策済み) -->
-
-                    <div class="flex-1 overflow-y-auto max-h-60 pr-1 space-y-1.5 border-t border-slate-100 pt-3" id="dictList">
-
-                        <!-- Items injected dynamically -->
-
-                    </div>
-
-                </div>
-
-
-
+                <form id="addDictForm">
+                    <input type="hidden" id="editingKey" value="">
+                    <input type="text" id="dictKey">
+                    <input type="text" id="dictVal">
+                    <button id="saveDictBtn" type="submit"><i id="saveDictIcon"></i><span id="saveDictBtnText"></span></button>
+                    <button id="cancelEditBtn" type="button" class="hidden"></button>
+                    <button id="clearAllDictBtn" type="button"></button>
+                </form>
+                <div id="dictList"></div>
             </div>
 
         </div>
@@ -1514,7 +1009,7 @@
     </main>
 
     <!-- ==================== プライバシーポリシー & 免責事項 多言語モーダル ==================== -->
-    <div id="privacyModal" class="hidden fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/70 backdrop-blur-sm transition-opacity" role="dialog" aria-modal="true" aria-labelledby="privacyModalTitle">
+    <div id="privacyModal" class="hidden fixed inset-0 z-[60] flex items-center justify-center p-4 bg-slate-950/70 backdrop-blur-sm transition-opacity" role="dialog" aria-modal="true" aria-labelledby="privacyModalTitle">
         <div class="bg-white dark:bg-slate-900 rounded-2xl shadow-2xl border border-slate-200 dark:border-slate-800 max-w-lg w-full max-h-[90vh] flex flex-col overflow-hidden animate-in fade-in zoom-in-95 duration-200">
             <!-- Modal Header -->
             <div class="px-5 py-4 border-b border-slate-100 dark:border-slate-800 flex items-center justify-between bg-slate-50 dark:bg-slate-850">
@@ -6536,6 +6031,8 @@ function isIncompletePhrase(text) {
 
                 currentRoomId = roomId;
 
+                document.body.classList.remove('host-mode-active');
+                document.documentElement.classList.remove('host-mode-active');
                 document.body.classList.add('viewer-mode-active');
                 document.documentElement.classList.add('viewer-mode-active');
 
@@ -6575,6 +6072,8 @@ function isIncompletePhrase(text) {
 
                 document.body.classList.remove('viewer-mode-active');
                 document.documentElement.classList.remove('viewer-mode-active');
+                document.body.classList.add('host-mode-active');
+                document.documentElement.classList.add('host-mode-active');
 
                 viewerSection.classList.add('hidden');
 
@@ -6591,6 +6090,8 @@ function isIncompletePhrase(text) {
                 modeBadge.className = "text-xs px-3 py-1 rounded-full font-medium bg-indigo-800 text-indigo-100 border border-indigo-700";
 
 
+
+                setupHostModals();
 
                 setupPauseBroadcastButton();
 
@@ -7387,6 +6888,55 @@ function isIncompletePhrase(text) {
 
         // ==================== 配信一時停止コントロール ====================
 
+        // ==================== ホスト専用モーダル（QR・ツール・設定）開閉制御 ====================
+        function setupHostModals() {
+            const modals = [
+                { modalId: 'hostQrModal', openId: 'openQrModalBtn', closeId: 'closeHostQrModalBtn' },
+                { modalId: 'hostToolsModal', openId: 'openToolsModalBtn', closeId: 'closeHostToolsModalBtn' },
+                { modalId: 'hostSettingsModal', openId: 'openSettingsModalBtn', closeId: 'closeHostSettingsModalBtn' }
+            ];
+
+            modals.forEach(({ modalId, openId, closeId }) => {
+                const modal = document.getElementById(modalId);
+                const openBtn = document.getElementById(openId);
+                const closeBtn = document.getElementById(closeId);
+                if (!modal) return;
+
+                const openModal = () => {
+                    modal.classList.remove('hidden');
+                };
+                const closeModal = () => {
+                    modal.classList.add('hidden');
+                };
+
+                if (openBtn) openBtn.addEventListener('click', openModal);
+                if (closeBtn) closeBtn.addEventListener('click', closeModal);
+                modal.addEventListener('click', (e) => {
+                    if (e.target === modal) closeModal();
+                });
+            });
+
+            // Escキーで開いているホストモーダルを閉じる
+            document.addEventListener('keydown', (e) => {
+                if (e.key !== 'Escape') return;
+                modals.forEach(({ modalId }) => {
+                    const modal = document.getElementById(modalId);
+                    if (modal && !modal.classList.contains('hidden')) {
+                        modal.classList.add('hidden');
+                    }
+                });
+            });
+
+            // 接続テスト結果バナーの閉じるボタン
+            const closeTestResultBtn = document.getElementById('closeGeminiTestResultBtn');
+            const testResultBox = document.getElementById('geminiTestResultBox');
+            if (closeTestResultBtn && testResultBox) {
+                closeTestResultBtn.addEventListener('click', () => {
+                    testResultBox.classList.add('hidden');
+                });
+            }
+        }
+
         function setupPauseBroadcastButton() {
 
             togglePauseBtn.onclick = function() {
@@ -7397,9 +6947,9 @@ function isIncompletePhrase(text) {
 
                     broadcastPauseBadge.classList.remove('hidden');
 
-                    togglePauseBtn.className = 'inline-flex items-center justify-center px-4 py-3 bg-emerald-600 hover:bg-emerald-700 text-white font-semibold rounded-xl shadow-sm transition-all text-sm';
+                    togglePauseBtn.className = 'inline-flex items-center justify-center px-3 py-2 bg-emerald-600 hover:bg-emerald-700 text-white font-semibold rounded-lg shadow-xs transition-all text-xs cursor-pointer';
 
-                    pauseIcon.className = 'fa-solid fa-play mr-2';
+                    pauseIcon.className = 'fa-solid fa-play mr-1.5';
 
                     pauseBtnText.textContent = '配信再開';
 
@@ -7407,11 +6957,11 @@ function isIncompletePhrase(text) {
 
                     broadcastPauseBadge.classList.add('hidden');
 
-                    togglePauseBtn.className = 'inline-flex items-center justify-center px-4 py-3 bg-amber-500 hover:bg-amber-600 text-white font-semibold rounded-xl shadow-sm transition-all text-sm';
+                    togglePauseBtn.className = 'inline-flex items-center justify-center px-3 py-2 bg-amber-500 hover:bg-amber-600 text-white font-semibold rounded-lg shadow-xs transition-all text-xs cursor-pointer';
 
-                    pauseIcon.className = 'fa-solid fa-pause mr-2';
+                    pauseIcon.className = 'fa-solid fa-pause mr-1.5';
 
-                    pauseBtnText.textContent = '配信一時停止';
+                    pauseBtnText.textContent = '一時停止';
 
                 }
 
@@ -11632,12 +11182,22 @@ function isIncompletePhrase(text) {
 
                 if (!key) {
 
-                    alert('APIキーを入力してください。');
+                    alert('APIキーを入力してください。設定画面を開きます。');
 
+                    const settingsModal = document.getElementById('hostSettingsModal');
+                    if (settingsModal) settingsModal.classList.remove('hidden');
+                    const detailContainer = document.getElementById('geminiSettingsDetailContainer');
+                    if (detailContainer) detailContainer.classList.remove('hidden');
                     if (geminiApiKeyInput) geminiApiKeyInput.focus();
 
                     return;
 
+                }
+
+                // 設定モーダル内からテスト実行された場合も、メイン上部の結果バナーが見えるよう自動で閉じる
+                const settingsModalForTest = document.getElementById('hostSettingsModal');
+                if (settingsModalForTest && !settingsModalForTest.classList.contains('hidden')) {
+                    settingsModalForTest.classList.add('hidden');
                 }
 
 
@@ -11742,7 +11302,15 @@ function isIncompletePhrase(text) {
 
 
 
-            // 接続テストボタン（マスク時 & 編集時）
+            // 接続テストボタン（メインバー & 設定モーダル内のマスク時・編集時）
+
+            const hostQuickTestGeminiBtn = document.getElementById('hostQuickTestGeminiBtn');
+
+            if (hostQuickTestGeminiBtn) {
+
+                hostQuickTestGeminiBtn.onclick = function() { runGeminiTest(this); };
+
+            }
 
             if (testGeminiBtn) {
 
@@ -11830,11 +11398,11 @@ function isIncompletePhrase(text) {
 
                 if (errorRate > 20) {
 
-                    statError.className = 'text-lg font-bold text-red-400';
+                    statError.className = 'text-xs font-bold text-red-400';
 
                 } else {
 
-                    statError.className = 'text-lg font-bold text-amber-300';
+                    statError.className = 'text-xs font-bold text-amber-300';
 
                 }
 
@@ -16612,25 +16180,25 @@ ${fullText}`;
 
             if (active) {
 
-                speechStatus.className = 'inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-semibold bg-emerald-100 text-emerald-800';
+                speechStatus.className = 'inline-flex items-center px-2.5 py-1 rounded-full text-[11px] font-semibold bg-emerald-100 text-emerald-800';
 
                 speechStatus.innerHTML = '<span class="w-2 h-2 mr-1.5 rounded-full bg-emerald-500 animate-pulse"></span> 音声認識中';
 
-                toggleRecognitionBtn.className = 'flex-1 sm:flex-initial inline-flex items-center justify-center px-6 py-3 bg-red-600 hover:bg-red-700 text-white font-semibold rounded-xl shadow-sm transition-all text-sm';
+                toggleRecognitionBtn.className = 'inline-flex items-center justify-center px-3.5 py-2 bg-red-600 hover:bg-red-700 text-white font-semibold rounded-lg shadow-xs transition-all text-xs cursor-pointer';
 
-                playIcon.className = 'fa-solid fa-square mr-2';
+                playIcon.className = 'fa-solid fa-square mr-1.5';
 
                 recognizeBtnText.textContent = '音声認識ストップ';
 
             } else {
 
-                speechStatus.className = 'inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-semibold bg-slate-100 text-slate-600';
+                speechStatus.className = 'inline-flex items-center px-2.5 py-1 rounded-full text-[11px] font-semibold bg-slate-100 text-slate-600';
 
                 speechStatus.innerHTML = '<span class="w-2 h-2 mr-1.5 rounded-full bg-slate-400"></span> 停止中';
 
-                toggleRecognitionBtn.className = 'flex-1 sm:flex-initial inline-flex items-center justify-center px-6 py-3 bg-indigo-600 hover:bg-indigo-700 text-white font-semibold rounded-xl shadow-sm transition-all text-sm';
+                toggleRecognitionBtn.className = 'inline-flex items-center justify-center px-3.5 py-2 bg-indigo-600 hover:bg-indigo-700 text-white font-semibold rounded-lg shadow-xs transition-all text-xs cursor-pointer';
 
-                playIcon.className = 'fa-solid fa-play mr-2';
+                playIcon.className = 'fa-solid fa-play mr-1.5';
 
                 recognizeBtnText.textContent = '音声認識スタート';
 
